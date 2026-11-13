@@ -1,6 +1,8 @@
 package com.nulldnx.calistenia
 
-enum class Category(val displayName: String) {
+import java.io.Serializable
+
+enum class Category(val displayName: String) : Serializable {
     JALON("Jalón"),
     EMPUJE("Empuje"),
     PIERNA("Pierna"),
@@ -24,4 +26,4 @@ data class Exercise(
     val defaultRestSeconds: Int = 90,
     val isFavorite: Boolean = false,
     val isCustom: Boolean = false
-)
+) : Serializable

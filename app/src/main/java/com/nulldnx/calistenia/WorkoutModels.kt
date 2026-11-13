@@ -1,12 +1,14 @@
 package com.nulldnx.calistenia
 
+import java.io.Serializable
+
 data class QuickTimer(
     val id: Long = 0,
     val name: String,
     val durationSeconds: Int
-)
+) : Serializable
 
-enum class TrainingMode(val displayName: String) {
+enum class TrainingMode(val displayName: String) : Serializable {
     SERIES("Series"),
     EMOM("EMOM")
 }
@@ -19,8 +21,8 @@ data class WorkoutItem(
     var emomIntervalSeconds: Int = 60,
     var emomTotalRounds: Int = 10,
     var transitionRestSeconds: Int = 120,
-    val completedReps: MutableList<Int> = mutableListOf()
-) {
+    val completedReps: ArrayList<Int> = arrayListOf()
+) : Serializable {
     val totalReps: Int
         get() = completedReps.sum()
 }

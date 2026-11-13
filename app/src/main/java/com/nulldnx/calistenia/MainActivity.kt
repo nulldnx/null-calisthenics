@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
@@ -25,7 +26,7 @@ import com.nulldnx.calistenia.databinding.DialogAddExerciseBinding
 import com.nulldnx.calistenia.databinding.DialogAddTimerBinding
 import com.nulldnx.calistenia.databinding.DialogEditRestBinding
 import com.nulldnx.calistenia.databinding.DialogSelectExercisesBinding
-import java.util.Locale
+import java.io.Serializable
 
 class MainActivity : AppCompatActivity() {
 
@@ -49,7 +50,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var workoutConfigAdapter: WorkoutConfigAdapter
 
     // --- Active Workout State ---
-    private enum class WorkoutPhase {
+    private enum class WorkoutPhase : Serializable {
         SERIES_ACTIVE,
         SET_REST,
         TRANSITION_REST,
@@ -62,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private var currentPhase = WorkoutPhase.SERIES_ACTIVE
     private var activeCountDownTimer: CountDownTimer? = null
     private var remainingRestSeconds: Long = 0
+    private var activeCountDownTargetEndTime: Long = 0
 
     // EMOM timer state
     private var emomSecondsLeft = 60
@@ -91,12 +93,34 @@ class MainActivity : AppCompatActivity() {
     private var standaloneTimerRemainingSeconds = 60
     private var isStandaloneTimerRunning = false
     private var standaloneCountDownTimer: CountDownTimer? = null
+    private var standaloneTargetEndTime: Long = 0
 
     companion object {
         private const val PREFS_NAME = "calistenia_prefs"
         private const val KEY_THEME = "pref_theme"
         private const val KEY_ACTIVE_TAB = "pref_active_tab"
         private const val KEY_SELECTED_TIMER_ID = "pref_selected_timer_id"
+
+        private const val KEY_SELECTED_TIMER_NAME = "key_selected_timer_name"
+        private const val KEY_SELECTED_TIMER_BASE_SECS = "key_selected_timer_base_secs"
+        private const val KEY_TIMER_TOTAL_SECS = "key_timer_total_secs"
+        private const val KEY_TIMER_REMAINING_SECS = "key_timer_remaining_secs"
+        private const val KEY_TIMER_IS_RUNNING = "key_timer_is_running"
+        private const val KEY_TIMER_TARGET_END_TIME = "key_timer_target_end_time"
+
+        private const val KEY_STOPWATCH_RUNNING = "key_stopwatch_running"
+        private const val KEY_STOPWATCH_ELAPSED = "key_stopwatch_elapsed"
+
+        private const val KEY_ROUTINE_ITEMS = "key_routine_items"
+        private const val KEY_WORKOUT_ACTIVE = "key_workout_active"
+        private const val KEY_WORKOUT_INDEX = "key_workout_index"
+        private const val KEY_SET_OR_ROUND = "key_set_or_round"
+        private const val KEY_REP_INPUT = "key_rep_input"
+        private const val KEY_PHASE = "key_phase"
+        private const val KEY_REMAINING_REST = "key_remaining_rest"
+        private const val KEY_ACTIVE_COUNTDOWN_TARGET_END_TIME = "key_active_countdown_target_end_time"
+        private const val KEY_EMOM_SECONDS_LEFT = "key_emom_seconds_left"
+        private const val KEY_EMOM_PAUSED = "key_emom_paused"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,23 +136,213 @@ class MainActivity : AppCompatActivity() {
 
         setupUI()
         setupListeners()
-        loadData()
+        loadData(isRestoring = savedInstanceState != null)
 
-        // Restore active tab (survives theme changes and app restarts)
-        val savedTabName = savedInstanceState?.getString(KEY_ACTIVE_TAB)
-            ?: prefs.getString(KEY_ACTIVE_TAB, AppTab.TRAIN.name)
-        val restoredTab = try {
-            AppTab.valueOf(savedTabName ?: AppTab.TRAIN.name)
-        } catch (_: Exception) {
-            AppTab.TRAIN
+        if (savedInstanceState != null) {
+            restoreSavedState(savedInstanceState)
+        } else {
+            // Restore active tab from preferences
+            val savedTabName = prefs.getString(KEY_ACTIVE_TAB, AppTab.TRAIN.name)
+            val restoredTab = try {
+                AppTab.valueOf(savedTabName ?: AppTab.TRAIN.name)
+            } catch (_: Exception) {
+                AppTab.TRAIN
+            }
+            switchTab(restoredTab)
         }
-        switchTab(restoredTab)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_ACTIVE_TAB, currentTab.name)
         selectedQuickTimerId?.let { outState.putLong(KEY_SELECTED_TIMER_ID, it) }
+
+        // --- Standalone Timer State ---
+        outState.putString(KEY_SELECTED_TIMER_NAME, selectedTimerName)
+        outState.putInt(KEY_SELECTED_TIMER_BASE_SECS, selectedTimerBaseSeconds)
+        outState.putInt(KEY_TIMER_TOTAL_SECS, standaloneTimerTotalSeconds)
+        outState.putInt(KEY_TIMER_REMAINING_SECS, standaloneTimerRemainingSeconds)
+        outState.putBoolean(KEY_TIMER_IS_RUNNING, isStandaloneTimerRunning)
+        if (isStandaloneTimerRunning) {
+            outState.putLong(KEY_TIMER_TARGET_END_TIME, standaloneTargetEndTime)
+        }
+
+        // --- Stopwatch State ---
+        outState.putBoolean(KEY_STOPWATCH_RUNNING, isStopwatchRunning)
+        val totalElapsed = if (isStopwatchRunning) {
+            stopwatchElapsedTime + (SystemClock.elapsedRealtime() - stopwatchStartTime)
+        } else {
+            stopwatchElapsedTime
+        }
+        outState.putLong(KEY_STOPWATCH_ELAPSED, totalElapsed)
+
+        // --- Workout Routine & Active Session State ---
+        outState.putSerializable(KEY_ROUTINE_ITEMS, ArrayList(routineItems))
+        outState.putBoolean(KEY_WORKOUT_ACTIVE, isWorkoutActive)
+        outState.putInt(KEY_WORKOUT_INDEX, currentWorkoutIndex)
+        outState.putInt(KEY_SET_OR_ROUND, currentSetOrRound)
+        outState.putInt(KEY_REP_INPUT, currentRepInput)
+        outState.putString(KEY_PHASE, currentPhase.name)
+        outState.putLong(KEY_REMAINING_REST, remainingRestSeconds)
+        outState.putLong(KEY_ACTIVE_COUNTDOWN_TARGET_END_TIME, activeCountDownTargetEndTime)
+        outState.putInt(KEY_EMOM_SECONDS_LEFT, emomSecondsLeft)
+        outState.putBoolean(KEY_EMOM_PAUSED, isEmomPaused)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun restoreSavedState(savedInstanceState: Bundle) {
+        // 1. Restore Tab
+        val savedTabName = savedInstanceState.getString(KEY_ACTIVE_TAB, AppTab.TRAIN.name)
+        val restoredTab = try {
+            AppTab.valueOf(savedTabName ?: AppTab.TRAIN.name)
+        } catch (_: Exception) {
+            AppTab.TRAIN
+        }
+        switchTab(restoredTab)
+
+        // 2. Restore Routine Builder
+        val savedRoutine = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            savedInstanceState.getSerializable(KEY_ROUTINE_ITEMS, ArrayList::class.java) as? ArrayList<WorkoutItem>
+        } else {
+            @Suppress("DEPRECATION")
+            savedInstanceState.getSerializable(KEY_ROUTINE_ITEMS) as? ArrayList<WorkoutItem>
+        }
+        if (savedRoutine != null) {
+            routineItems.clear()
+            routineItems.addAll(savedRoutine)
+            updateRoutineUI()
+        }
+
+        // 3. Restore Standalone Timer (survives theme changes and recreations)
+        if (savedInstanceState.containsKey(KEY_TIMER_TOTAL_SECS)) {
+            standaloneTimerTotalSeconds = savedInstanceState.getInt(KEY_TIMER_TOTAL_SECS, 60)
+            standaloneTimerRemainingSeconds = savedInstanceState.getInt(KEY_TIMER_REMAINING_SECS, 60)
+            selectedTimerName = savedInstanceState.getString(KEY_SELECTED_TIMER_NAME, selectedTimerName)
+            selectedTimerBaseSeconds = savedInstanceState.getInt(KEY_SELECTED_TIMER_BASE_SECS, selectedTimerBaseSeconds)
+            val wasTimerRunning = savedInstanceState.getBoolean(KEY_TIMER_IS_RUNNING, false)
+
+            binding.tvTimerLabel.text = selectedTimerName.uppercase()
+
+            if (wasTimerRunning) {
+                val targetEndTime = savedInstanceState.getLong(KEY_TIMER_TARGET_END_TIME, 0L)
+                val remainingMillis = targetEndTime - SystemClock.elapsedRealtime()
+                if (remainingMillis > 500L) {
+                    standaloneTimerRemainingSeconds = ((remainingMillis + 999) / 1000).toInt()
+                    updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+                    startStandaloneCountDown(remainingMillis, fromRestore = true)
+                } else {
+                    // Finished while activity was recreating
+                    isStandaloneTimerRunning = false
+                    standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
+                    standaloneTimerTotalSeconds = selectedTimerBaseSeconds
+                    updateStandaloneTimerDisplay(selectedTimerBaseSeconds)
+                    binding.btnTimerToggle.text = "Iniciar"
+                    soundHaptic.playTimerAlarm()
+                    Toast.makeText(this, "¡Tiempo completado: $selectedTimerName!", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                isStandaloneTimerRunning = false
+                updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+                binding.btnTimerToggle.text = if (standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds) "Continuar" else "Iniciar"
+            }
+        }
+
+        // 4. Restore Stopwatch (survives theme changes and recreations)
+        val wasStopwatchRunning = savedInstanceState.getBoolean(KEY_STOPWATCH_RUNNING, false)
+        val savedElapsed = savedInstanceState.getLong(KEY_STOPWATCH_ELAPSED, 0L)
+        if (wasStopwatchRunning) {
+            isStopwatchRunning = true
+            stopwatchElapsedTime = savedElapsed
+            stopwatchStartTime = SystemClock.elapsedRealtime()
+            binding.btnStopwatchToggle.text = "Pausar"
+            updateStopwatchDisplay(savedElapsed)
+            stopwatchHandler.removeCallbacks(stopwatchRunnable)
+            stopwatchHandler.post(stopwatchRunnable)
+        } else {
+            isStopwatchRunning = false
+            stopwatchElapsedTime = savedElapsed
+            stopwatchStartTime = 0
+            binding.btnStopwatchToggle.text = if (savedElapsed > 0) "Continuar" else "Iniciar"
+            updateStopwatchDisplay(savedElapsed)
+        }
+
+        // 5. Restore Active Workout Session (survives theme changes and recreations)
+        isWorkoutActive = savedInstanceState.getBoolean(KEY_WORKOUT_ACTIVE, false)
+        if (isWorkoutActive && routineItems.isNotEmpty()) {
+            currentWorkoutIndex = savedInstanceState.getInt(KEY_WORKOUT_INDEX, 0).coerceIn(0, routineItems.size - 1)
+            currentSetOrRound = savedInstanceState.getInt(KEY_SET_OR_ROUND, 1)
+            currentRepInput = savedInstanceState.getInt(KEY_REP_INPUT, 10)
+            val phaseName = savedInstanceState.getString(KEY_PHASE, WorkoutPhase.SERIES_ACTIVE.name)
+            currentPhase = try {
+                WorkoutPhase.valueOf(phaseName ?: WorkoutPhase.SERIES_ACTIVE.name)
+            } catch (_: Exception) {
+                WorkoutPhase.SERIES_ACTIVE
+            }
+            remainingRestSeconds = savedInstanceState.getLong(KEY_REMAINING_REST, 0L)
+            emomSecondsLeft = savedInstanceState.getInt(KEY_EMOM_SECONDS_LEFT, 60)
+            isEmomPaused = savedInstanceState.getBoolean(KEY_EMOM_PAUSED, false)
+            val restTargetEndTime = savedInstanceState.getLong(KEY_ACTIVE_COUNTDOWN_TARGET_END_TIME, 0L)
+
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            binding.layoutRoutineBuilder.visibility = View.GONE
+            binding.layoutActiveWorkout.visibility = View.VISIBLE
+
+            val item = routineItems[currentWorkoutIndex]
+            binding.tvActiveExerciseProgress.text = "Ejercicio ${currentWorkoutIndex + 1} de ${routineItems.size}"
+            binding.tvActiveExerciseName.text = item.exercise.name
+            binding.tvActiveCategoryBadge.text = item.exercise.category.displayName.uppercase()
+            binding.tvRepCount.text = "$currentRepInput"
+            binding.tvEmomRepCount.text = "$currentRepInput"
+
+            when (currentPhase) {
+                WorkoutPhase.SERIES_ACTIVE -> {
+                    setupSeriesState(fromRestore = true)
+                }
+                WorkoutPhase.SET_REST -> {
+                    binding.tvActiveSetInfo.text = "Serie $currentSetOrRound de ${item.targetSets} · Descanso"
+                    val remainingMillis = restTargetEndTime - SystemClock.elapsedRealtime()
+                    if (remainingMillis > 500L) {
+                        startSetRestCountdown(((remainingMillis + 999) / 1000).toInt())
+                    } else {
+                        soundHaptic.playGo()
+                        currentSetOrRound++
+                        setupSeriesState()
+                    }
+                }
+                WorkoutPhase.TRANSITION_REST -> {
+                    val remainingMillis = restTargetEndTime - SystemClock.elapsedRealtime()
+                    if (remainingMillis > 500L) {
+                        startTransitionRestCountdown(((remainingMillis + 999) / 1000).toInt())
+                    } else {
+                        soundHaptic.playGo()
+                        currentWorkoutIndex++
+                        loadActiveExercise()
+                    }
+                }
+                WorkoutPhase.EMOM_ACTIVE -> {
+                    binding.tvActiveSetInfo.text = "Ronda $currentSetOrRound de ${item.emomTotalRounds} · Intervalo ${item.emomIntervalSeconds}s"
+                    binding.tvEmomRoundHeader.text = "EMOM: RONDA $currentSetOrRound DE ${item.emomTotalRounds}"
+                    binding.stateSeriesActive.visibility = View.GONE
+                    binding.stateSetRest.visibility = View.GONE
+                    binding.stateTransitionRest.visibility = View.GONE
+                    binding.stateEmomActive.visibility = View.VISIBLE
+
+                    if (isEmomPaused) {
+                        binding.btnPauseEmom.text = "▶ Continuar EMOM"
+                        val mins = emomSecondsLeft / 60
+                        val secs = emomSecondsLeft % 60
+                        binding.tvEmomCountdown.text = String.format("%02d:%02d", mins, secs)
+                    } else {
+                        val remainingMillis = restTargetEndTime - SystemClock.elapsedRealtime()
+                        if (remainingMillis > 500L) {
+                            startEmomRoundCountdown(((remainingMillis + 999) / 1000).toInt())
+                        } else {
+                            onEmomRoundFinished()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -140,7 +354,7 @@ class MainActivity : AppCompatActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    // Volume Key Interception for hands-free rep counting during series!
+    // Volume Key Interception for hands-free rep counting during series
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (isWorkoutActive && currentPhase == WorkoutPhase.SERIES_ACTIVE) {
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
@@ -340,10 +554,12 @@ class MainActivity : AppCompatActivity() {
         binding.btnAddCustomTimer.setOnClickListener { showAddTimerDialog() }
     }
 
-    private fun loadData() {
+    private fun loadData(isRestoring: Boolean = false) {
         loadExercises()
-        loadQuickTimers()
-        updateRoutineUI()
+        loadQuickTimers(isRestoring)
+        if (!isRestoring) {
+            updateRoutineUI()
+        }
     }
 
     private fun loadExercises() {
@@ -352,7 +568,7 @@ class MainActivity : AppCompatActivity() {
         filterExercisesList()
     }
 
-    private fun loadQuickTimers() {
+    private fun loadQuickTimers(isRestoring: Boolean = false) {
         val timers = dbHelper.getAllQuickTimers()
         quickTimersAdapter.updateData(timers)
 
@@ -365,13 +581,14 @@ class MainActivity : AppCompatActivity() {
             selectedQuickTimerId = timerToSelect.id
             selectedTimerName = timerToSelect.name
             selectedTimerBaseSeconds = timerToSelect.durationSeconds
-            if (!isStandaloneTimerRunning) {
+            quickTimersAdapter.setSelectedId(timerToSelect.id)
+
+            if (!isRestoring && !isStandaloneTimerRunning) {
                 standaloneTimerTotalSeconds = timerToSelect.durationSeconds
                 standaloneTimerRemainingSeconds = timerToSelect.durationSeconds
                 binding.tvTimerLabel.text = timerToSelect.name.uppercase()
                 updateStandaloneTimerDisplay(timerToSelect.durationSeconds)
             }
-            quickTimersAdapter.setSelectedId(timerToSelect.id)
         }
     }
 
@@ -487,7 +704,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupSeriesState() {
+    private fun setupSeriesState(fromRestore: Boolean = false) {
         currentPhase = WorkoutPhase.SERIES_ACTIVE
         val item = routineItems[currentWorkoutIndex]
 
@@ -499,7 +716,9 @@ class MainActivity : AppCompatActivity() {
         binding.stateTransitionRest.visibility = View.GONE
         binding.stateEmomActive.visibility = View.GONE
 
-        soundHaptic.playGo()
+        if (!fromRestore) {
+            soundHaptic.playGo()
+        }
     }
 
     private fun onCompleteSetClicked() {
@@ -508,15 +727,15 @@ class MainActivity : AppCompatActivity() {
         soundHaptic.playTick()
 
         if (currentSetOrRound < item.targetSets) {
-            // Next set -> Start Set Rest Countdown!
+            // Next set -> Start Set Rest Countdown
             startSetRestCountdown(item.restSeconds)
         } else {
-            // Completed all sets of this exercise!
+            // Completed all sets of this exercise
             if (currentWorkoutIndex < routineItems.size - 1) {
-                // More exercises remain -> Inter-exercise Transition Rest!
+                // More exercises remain -> Inter-exercise Transition Rest
                 startTransitionRestCountdown(item.transitionRestSeconds)
             } else {
-                // Completed the entire workout!
+                // Completed the entire workout
                 finishWorkout(aborted = false)
             }
         }
@@ -525,16 +744,19 @@ class MainActivity : AppCompatActivity() {
     private fun startSetRestCountdown(durationSeconds: Int) {
         currentPhase = WorkoutPhase.SET_REST
         remainingRestSeconds = durationSeconds.toLong()
+        activeCountDownTargetEndTime = SystemClock.elapsedRealtime() + (durationSeconds * 1000L)
 
         binding.stateSeriesActive.visibility = View.GONE
         binding.stateSetRest.visibility = View.VISIBLE
         binding.stateTransitionRest.visibility = View.GONE
         binding.stateEmomActive.visibility = View.GONE
 
+        updateRestTimerDisplay(remainingRestSeconds)
+
         activeCountDownTimer?.cancel()
         activeCountDownTimer = object : CountDownTimer(remainingRestSeconds * 1000, 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                remainingRestSeconds = millisUntilFinished / 1000
+                remainingRestSeconds = (millisUntilFinished + 999) / 1000
                 updateRestTimerDisplay(remainingRestSeconds)
                 if (remainingRestSeconds in 1..3) {
                     soundHaptic.playTick()
@@ -571,6 +793,7 @@ class MainActivity : AppCompatActivity() {
     private fun startTransitionRestCountdown(durationSeconds: Int) {
         currentPhase = WorkoutPhase.TRANSITION_REST
         remainingRestSeconds = durationSeconds.toLong()
+        activeCountDownTargetEndTime = SystemClock.elapsedRealtime() + (durationSeconds * 1000L)
 
         val currentEx = routineItems[currentWorkoutIndex].exercise.name
         val nextEx = routineItems[currentWorkoutIndex + 1].exercise.name
@@ -583,13 +806,17 @@ class MainActivity : AppCompatActivity() {
         binding.stateTransitionRest.visibility = View.VISIBLE
         binding.stateEmomActive.visibility = View.GONE
 
+        val mins = remainingRestSeconds / 60
+        val secs = remainingRestSeconds % 60
+        binding.tvTransitionTimer.text = String.format("%02d:%02d", mins, secs)
+
         activeCountDownTimer?.cancel()
         activeCountDownTimer = object : CountDownTimer(remainingRestSeconds * 1000, 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                remainingRestSeconds = millisUntilFinished / 1000
-                val mins = remainingRestSeconds / 60
-                val secs = remainingRestSeconds % 60
-                binding.tvTransitionTimer.text = String.format("%02d:%02d", mins, secs)
+                remainingRestSeconds = (millisUntilFinished + 999) / 1000
+                val m = remainingRestSeconds / 60
+                val s = remainingRestSeconds % 60
+                binding.tvTransitionTimer.text = String.format("%02d:%02d", m, s)
                 if (remainingRestSeconds in 1..3) {
                     soundHaptic.playTick()
                 }
@@ -616,7 +843,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // --- EMOM Engine ---
-    private fun setupEmomState() {
+    private fun setupEmomState(fromRestore: Boolean = false) {
         currentPhase = WorkoutPhase.EMOM_ACTIVE
         val item = routineItems[currentWorkoutIndex]
 
@@ -629,7 +856,9 @@ class MainActivity : AppCompatActivity() {
         binding.stateTransitionRest.visibility = View.GONE
         binding.stateEmomActive.visibility = View.VISIBLE
 
-        soundHaptic.playGo()
+        if (!fromRestore) {
+            soundHaptic.playGo()
+        }
         startEmomRoundCountdown(item.emomIntervalSeconds)
     }
 
@@ -637,14 +866,19 @@ class MainActivity : AppCompatActivity() {
         emomSecondsLeft = durationSeconds
         isEmomPaused = false
         binding.btnPauseEmom.text = "⏸ Pausar EMOM"
+        activeCountDownTargetEndTime = SystemClock.elapsedRealtime() + (durationSeconds * 1000L)
+
+        val mins = emomSecondsLeft / 60
+        val secs = emomSecondsLeft % 60
+        binding.tvEmomCountdown.text = String.format("%02d:%02d", mins, secs)
 
         activeCountDownTimer?.cancel()
         activeCountDownTimer = object : CountDownTimer(emomSecondsLeft * 1000L, 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                emomSecondsLeft = (millisUntilFinished / 1000).toInt()
-                val mins = emomSecondsLeft / 60
-                val secs = emomSecondsLeft % 60
-                binding.tvEmomCountdown.text = String.format("%02d:%02d", mins, secs)
+                emomSecondsLeft = ((millisUntilFinished + 999) / 1000).toInt()
+                val m = emomSecondsLeft / 60
+                val s = emomSecondsLeft % 60
+                binding.tvEmomCountdown.text = String.format("%02d:%02d", m, s)
                 if (emomSecondsLeft in 1..3) {
                     soundHaptic.playTick()
                 }
@@ -677,7 +911,7 @@ class MainActivity : AppCompatActivity() {
             currentSetOrRound++
             setupEmomState()
         } else {
-            // EMOM completed!
+            // EMOM completed
             if (currentWorkoutIndex < routineItems.size - 1) {
                 startTransitionRestCountdown(item.transitionRestSeconds)
             } else {
@@ -730,12 +964,14 @@ class MainActivity : AppCompatActivity() {
             // Pause
             isStopwatchRunning = false
             stopwatchElapsedTime += SystemClock.elapsedRealtime() - stopwatchStartTime
-            binding.btnStopwatchToggle.text = "Iniciar"
+            stopwatchHandler.removeCallbacks(stopwatchRunnable)
+            binding.btnStopwatchToggle.text = "Continuar"
             soundHaptic.vibrateShort()
         } else {
-            // Start
+            // Start or Resume
             isStopwatchRunning = true
             stopwatchStartTime = SystemClock.elapsedRealtime()
+            stopwatchHandler.removeCallbacks(stopwatchRunnable)
             stopwatchHandler.post(stopwatchRunnable)
             binding.btnStopwatchToggle.text = "Pausar"
             soundHaptic.vibrateShort()
@@ -783,8 +1019,47 @@ class MainActivity : AppCompatActivity() {
     private fun addSecondsToStandaloneTimer(secsToAdd: Int) {
         standaloneTimerTotalSeconds += secsToAdd
         standaloneTimerRemainingSeconds += secsToAdd
-        updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+        if (isStandaloneTimerRunning) {
+            startStandaloneCountDown(standaloneTimerRemainingSeconds * 1000L, fromRestore = false)
+        } else {
+            updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+            binding.btnTimerToggle.text = if (standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds) "Continuar" else "Iniciar"
+        }
         soundHaptic.vibrateShort()
+    }
+
+    private fun startStandaloneCountDown(durationMillis: Long, fromRestore: Boolean = false) {
+        standaloneCountDownTimer?.cancel()
+        standaloneTargetEndTime = SystemClock.elapsedRealtime() + durationMillis
+        isStandaloneTimerRunning = true
+        binding.btnTimerToggle.text = "Pausar"
+        if (!fromRestore) {
+            soundHaptic.playGo()
+        }
+
+        standaloneCountDownTimer = object : CountDownTimer(durationMillis, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                standaloneTimerRemainingSeconds = ((millisUntilFinished + 999) / 1000).toInt()
+                updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+                if (standaloneTimerRemainingSeconds in 1..3) {
+                    soundHaptic.playTick()
+                }
+            }
+
+            override fun onFinish() {
+                isStandaloneTimerRunning = false
+                binding.btnTimerToggle.text = "Iniciar"
+                soundHaptic.playTimerAlarm()
+
+                // Reset countdown and display to the SELECTED timer's configured time
+                standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
+                standaloneTimerTotalSeconds = selectedTimerBaseSeconds
+                updateStandaloneTimerDisplay(selectedTimerBaseSeconds)
+                binding.tvTimerLabel.text = selectedTimerName.uppercase()
+
+                Toast.makeText(this@MainActivity, "¡Tiempo completado: $selectedTimerName!", Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     private fun toggleStandaloneTimer(forceStart: Boolean = false) {
@@ -800,34 +1075,7 @@ class MainActivity : AppCompatActivity() {
                 standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
                 standaloneTimerTotalSeconds = selectedTimerBaseSeconds
             }
-            isStandaloneTimerRunning = true
-            binding.btnTimerToggle.text = "Pausar"
-            soundHaptic.playGo()
-
-            standaloneCountDownTimer?.cancel()
-            standaloneCountDownTimer = object : CountDownTimer(standaloneTimerRemainingSeconds * 1000L, 1000) {
-                override fun onTick(millisUntilFinished: Long) {
-                    standaloneTimerRemainingSeconds = (millisUntilFinished / 1000).toInt()
-                    updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
-                    if (standaloneTimerRemainingSeconds in 1..3) {
-                        soundHaptic.playTick()
-                    }
-                }
-
-                override fun onFinish() {
-                    isStandaloneTimerRunning = false
-                    binding.btnTimerToggle.text = "Iniciar"
-                    soundHaptic.playTimerAlarm()
-
-                    // Reset countdown and display to the SELECTED timer's configured time!
-                    standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
-                    standaloneTimerTotalSeconds = selectedTimerBaseSeconds
-                    updateStandaloneTimerDisplay(selectedTimerBaseSeconds)
-                    binding.tvTimerLabel.text = selectedTimerName.uppercase()
-
-                    Toast.makeText(this@MainActivity, "¡Tiempo completado: $selectedTimerName!", Toast.LENGTH_LONG).show()
-                }
-            }.start()
+            startStandaloneCountDown(standaloneTimerRemainingSeconds * 1000L, fromRestore = false)
         }
     }
 
@@ -860,7 +1108,6 @@ class MainActivity : AppCompatActivity() {
         )
 
         val selectedIds = mutableSetOf<Long>()
-        // Already picked items
         routineItems.forEach { selectedIds.add(it.exercise.id) }
 
         var dialogCategoryFilter: Category? = null
@@ -916,7 +1163,6 @@ class MainActivity : AppCompatActivity() {
 
         dBinding.btnCancel.setOnClickListener { dialog.dismiss() }
         dBinding.btnAddSelected.setOnClickListener {
-            // Keep existing and add newly selected
             val existingIds = routineItems.map { it.exercise.id }.toSet()
             for (id in selectedIds) {
                 if (!existingIds.contains(id)) {
@@ -926,7 +1172,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            // Remove unselected
             routineItems.removeAll { !selectedIds.contains(it.exercise.id) }
 
             updateRoutineUI()
