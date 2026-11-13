@@ -331,8 +331,8 @@ class MainActivity : AppCompatActivity() {
 
         val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
         val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
-        val selColor = ContextCompat.getColor(this, R.color.black)
-        val unselColor = ContextCompat.getColor(this, R.color.white)
+        val selColor = getColorFromAttr(R.attr.appBackgroundColor)
+        val unselColor = getColorFromAttr(R.attr.appTextPrimaryColor)
 
         binding.tabTrain.background = if (tab == AppTab.TRAIN) selBg else unselBg
         binding.tabTrain.setTextColor(if (tab == AppTab.TRAIN) selColor else unselColor)
@@ -354,8 +354,8 @@ class MainActivity : AppCompatActivity() {
 
         val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
         val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
-        val selColor = ContextCompat.getColor(this, R.color.black)
-        val unselColor = ContextCompat.getColor(this, R.color.white)
+        val selColor = getColorFromAttr(R.attr.appBackgroundColor)
+        val unselColor = getColorFromAttr(R.attr.appTextPrimaryColor)
 
         binding.catFilterAll.background = if (category == null) selBg else unselBg
         binding.catFilterAll.setTextColor(if (category == null) selColor else unselColor)
@@ -606,7 +606,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleEmomPause() {
-        val item = routineItems[currentWorkoutIndex]
         if (isEmomPaused) {
             isEmomPaused = false
             binding.btnPauseEmom.text = "⏸ Pausar EMOM"
@@ -811,10 +810,12 @@ class MainActivity : AppCompatActivity() {
         dBinding.rvSelectableExercises.adapter = adapter
         dBinding.btnAddSelected.text = "Agregar (${selectedIds.size})"
 
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
         val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
         val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
-        val selColor = ContextCompat.getColor(this, R.color.black)
-        val unselColor = ContextCompat.getColor(this, R.color.white)
+        val selColor = getColorFromAttr(R.attr.appBackgroundColor)
+        val unselColor = getColorFromAttr(R.attr.appTextPrimaryColor)
 
         fun updateChips() {
             dBinding.filterAll.background = if (dialogCategoryFilter == null) selBg else unselBg
@@ -834,6 +835,8 @@ class MainActivity : AppCompatActivity() {
 
             adapter.updateData(getFilteredDialogList())
         }
+
+        updateChips()
 
         dBinding.filterAll.setOnClickListener { dialogCategoryFilter = null; updateChips() }
         dBinding.filterJalon.setOnClickListener { dialogCategoryFilter = Category.JALON; updateChips() }
@@ -867,6 +870,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = Dialog(this)
         val dBinding = DialogAddExerciseBinding.inflate(layoutInflater)
         dialog.setContentView(dBinding.root)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT
@@ -876,8 +880,8 @@ class MainActivity : AppCompatActivity() {
 
         val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
         val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
-        val selColor = ContextCompat.getColor(this, R.color.black)
-        val unselColor = ContextCompat.getColor(this, R.color.white)
+        val selColor = getColorFromAttr(R.attr.appBackgroundColor)
+        val unselColor = getColorFromAttr(R.attr.appTextPrimaryColor)
 
         fun updateCatSelection() {
             dBinding.chipJalon.background = if (chosenCat == Category.JALON) selBg else unselBg
@@ -892,6 +896,8 @@ class MainActivity : AppCompatActivity() {
             dBinding.chipCore.background = if (chosenCat == Category.CORE) selBg else unselBg
             dBinding.chipCore.setTextColor(if (chosenCat == Category.CORE) selColor else unselColor)
         }
+
+        updateCatSelection()
 
         dBinding.chipJalon.setOnClickListener { chosenCat = Category.JALON; updateCatSelection() }
         dBinding.chipEmpuje.setOnClickListener { chosenCat = Category.EMPUJE; updateCatSelection() }
@@ -919,6 +925,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = Dialog(this)
         val dBinding = DialogEditRestBinding.inflate(layoutInflater)
         dialog.setContentView(dBinding.root)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT
@@ -947,6 +954,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = Dialog(this)
         val dBinding = DialogAddTimerBinding.inflate(layoutInflater)
         dialog.setContentView(dBinding.root)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT

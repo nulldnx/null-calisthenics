@@ -28,14 +28,17 @@ class SelectableExercisesAdapter(
         binding.tvCategoryLabel.text = "${item.category.displayName} · Descanso ${item.defaultRestSeconds}s"
 
         val context = holder.itemView.context
+        val selColor = context.getColorFromAttr(R.attr.appBackgroundColor)
+        val unselColor = context.getColorFromAttr(R.attr.appTextPrimaryColor)
+
         if (isSelected) {
             binding.tvCheckIndicator.text = "✓"
             binding.tvCheckIndicator.background = ContextCompat.getDrawable(context, R.drawable.bg_chip_selected)
-            binding.tvCheckIndicator.setTextColor(ContextCompat.getColor(context, R.color.black))
+            binding.tvCheckIndicator.setTextColor(selColor)
         } else {
             binding.tvCheckIndicator.text = "○"
             binding.tvCheckIndicator.background = ContextCompat.getDrawable(context, R.drawable.bg_chip)
-            binding.tvCheckIndicator.setTextColor(ContextCompat.getColor(context, R.color.white))
+            binding.tvCheckIndicator.setTextColor(unselColor)
         }
 
         holder.itemView.setOnClickListener {

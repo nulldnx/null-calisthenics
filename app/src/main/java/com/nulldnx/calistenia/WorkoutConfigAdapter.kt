@@ -30,8 +30,8 @@ class WorkoutConfigAdapter(
         // Mode visual selection
         val selectedBg = ContextCompat.getDrawable(context, R.drawable.bg_chip_selected)
         val unselectedBg = ContextCompat.getDrawable(context, R.drawable.bg_chip)
-        val selectedColor = ContextCompat.getColor(context, R.color.black)
-        val unselectedColor = ContextCompat.getColor(context, R.color.white)
+        val selectedColor = context.getColorFromAttr(R.attr.appBackgroundColor)
+        val unselectedColor = context.getColorFromAttr(R.attr.appTextPrimaryColor)
 
         if (item.mode == TrainingMode.SERIES) {
             binding.btnModeSeries.background = selectedBg
