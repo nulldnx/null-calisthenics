@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cardQuickTimer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
     android:background="@drawable/bg_card"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
+    android:paddingStart="12dp"
     android:paddingTop="10dp"
     android:paddingEnd="10dp"
     android:paddingBottom="10dp">
 
-    <!-- Timer Name & Duration -->
+    <!-- Timer Selection & Name & Duration -->
     <LinearLayout
         android:id="@+id/btnRunTimer"
         android:layout_width="0dp"
@@ -23,22 +24,43 @@
         android:orientation="horizontal">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="⏱"
+            android:id="@+id/tvSelectIndicator"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/bg_chip"
+            android:gravity="center"
+            android:text="○"
             android:textColor="?attr/appTextSecondaryColor"
-            android:textSize="16sp" />
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/tvTimerName"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:text="Descanso estándar"
-            android:textColor="?attr/appTextPrimaryColor"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvTimerName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Descanso estándar"
+                android:textColor="?attr/appTextPrimaryColor"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvActiveBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="SELECCIONADO"
+                android:textColor="?attr/appTextSecondaryColor"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tvTimerDuration"

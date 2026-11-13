@@ -34,4 +34,18 @@ class WorkoutModelTest {
         assertEquals(10, item.emomTotalRounds)
         assertEquals(60, item.emomIntervalSeconds)
     }
+
+    @Test
+    fun testQuickTimerFormatting() {
+        val timer1 = QuickTimer(id = 1, name = "Descanso corto", durationSeconds = 30)
+        val timer2 = QuickTimer(id = 2, name = "Pausa larga", durationSeconds = 180)
+
+        val mins1 = timer1.durationSeconds / 60
+        val secs1 = timer1.durationSeconds % 60
+        assertEquals("00:30", String.format("%02d:%02d", mins1, secs1))
+
+        val mins2 = timer2.durationSeconds / 60
+        val secs2 = timer2.durationSeconds % 60
+        assertEquals("03:00", String.format("%02d:%02d", mins2, secs2))
+    }
 }

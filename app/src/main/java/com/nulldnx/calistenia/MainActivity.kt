@@ -84,6 +84,9 @@ class MainActivity : AppCompatActivity() {
 
     // --- Standalone Timer State ---
     private lateinit var quickTimersAdapter: QuickTimersAdapter
+    private var selectedQuickTimerId: Long? = null
+    private var selectedTimerName: String = "Descanso estándar"
+    private var selectedTimerBaseSeconds: Int = 60
     private var standaloneTimerTotalSeconds = 60
     private var standaloneTimerRemainingSeconds = 60
     private var isStandaloneTimerRunning = false
@@ -92,6 +95,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PREFS_NAME = "calistenia_prefs"
         private const val KEY_THEME = "pref_theme"
+        private const val KEY_ACTIVE_TAB = "pref_active_tab"
+        private const val KEY_SELECTED_TIMER_ID = "pref_selected_timer_id"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,6 +113,22 @@ class MainActivity : AppCompatActivity() {
         setupUI()
         setupListeners()
         loadData()
+
+        // Restore active tab (survives theme changes and app restarts)
+        val savedTabName = savedInstanceState?.getString(KEY_ACTIVE_TAB)
+            ?: prefs.getString(KEY_ACTIVE_TAB, AppTab.TRAIN.name)
+        val restoredTab = try {
+            AppTab.valueOf(savedTabName ?: AppTab.TRAIN.name)
+        } catch (_: Exception) {
+            AppTab.TRAIN
+        }
+        switchTab(restoredTab)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_ACTIVE_TAB, currentTab.name)
+        selectedQuickTimerId?.let { outState.putLong(KEY_SELECTED_TIMER_ID, it) }
     }
 
     override fun onDestroy() {
@@ -204,12 +225,23 @@ class MainActivity : AppCompatActivity() {
         binding.rvQuickTimers.layoutManager = LinearLayoutManager(this)
         quickTimersAdapter = QuickTimersAdapter(
             items = emptyList(),
-            onRunTimer = { timer ->
-                launchStandaloneTimer(timer.name, timer.durationSeconds)
+            selectedTimerId = selectedQuickTimerId,
+            onSelectTimer = { timer ->
+                selectQuickTimer(timer)
             },
             onDelete = { timer ->
-                dbHelper.deleteQuickTimer(timer.id)
-                loadQuickTimers()
+                AlertDialog.Builder(this)
+                    .setTitle("Eliminar temporizador")
+                    .setMessage("¿Deseas eliminar '${timer.name}'?")
+                    .setPositiveButton("Eliminar") { _, _ ->
+                        dbHelper.deleteQuickTimer(timer.id)
+                        if (selectedQuickTimerId == timer.id) {
+                            selectedQuickTimerId = null
+                        }
+                        loadQuickTimers()
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
             }
         )
         binding.rvQuickTimers.adapter = quickTimersAdapter
@@ -323,11 +355,30 @@ class MainActivity : AppCompatActivity() {
     private fun loadQuickTimers() {
         val timers = dbHelper.getAllQuickTimers()
         quickTimersAdapter.updateData(timers)
+
+        val savedId = prefs.getLong(KEY_SELECTED_TIMER_ID, -1L)
+        val timerToSelect = timers.find { it.id == selectedQuickTimerId }
+            ?: timers.find { it.id == savedId }
+            ?: timers.firstOrNull()
+
+        if (timerToSelect != null) {
+            selectedQuickTimerId = timerToSelect.id
+            selectedTimerName = timerToSelect.name
+            selectedTimerBaseSeconds = timerToSelect.durationSeconds
+            if (!isStandaloneTimerRunning) {
+                standaloneTimerTotalSeconds = timerToSelect.durationSeconds
+                standaloneTimerRemainingSeconds = timerToSelect.durationSeconds
+                binding.tvTimerLabel.text = timerToSelect.name.uppercase()
+                updateStandaloneTimerDisplay(timerToSelect.durationSeconds)
+            }
+            quickTimersAdapter.setSelectedId(timerToSelect.id)
+        }
     }
 
     // --- Tab Switching ---
     private fun switchTab(tab: AppTab) {
         currentTab = tab
+        prefs.edit().putString(KEY_ACTIVE_TAB, tab.name).apply()
 
         val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
         val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
@@ -710,20 +761,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     // --- Reloj Tab: Standalone Timer Engine ---
-    private fun launchStandaloneTimer(name: String, durationSeconds: Int) {
-        binding.tvTimerLabel.text = name.uppercase()
-        standaloneTimerTotalSeconds = durationSeconds
-        standaloneTimerRemainingSeconds = durationSeconds
-        updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+    private fun selectQuickTimer(timer: QuickTimer) {
+        selectedQuickTimerId = timer.id
+        selectedTimerName = timer.name
+        selectedTimerBaseSeconds = timer.durationSeconds
+        standaloneTimerTotalSeconds = timer.durationSeconds
+        standaloneTimerRemainingSeconds = timer.durationSeconds
 
-        toggleStandaloneTimer(forceStart = true)
-        Toast.makeText(this, "Iniciado: $name (${durationSeconds}s)", Toast.LENGTH_SHORT).show()
+        standaloneCountDownTimer?.cancel()
+        isStandaloneTimerRunning = false
+        binding.btnTimerToggle.text = "Iniciar"
+
+        binding.tvTimerLabel.text = timer.name.uppercase()
+        updateStandaloneTimerDisplay(timer.durationSeconds)
+
+        quickTimersAdapter.setSelectedId(timer.id)
+        prefs.edit().putLong(KEY_SELECTED_TIMER_ID, timer.id).apply()
+        soundHaptic.vibrateShort()
     }
 
     private fun addSecondsToStandaloneTimer(secsToAdd: Int) {
         standaloneTimerTotalSeconds += secsToAdd
         standaloneTimerRemainingSeconds += secsToAdd
         updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+        soundHaptic.vibrateShort()
     }
 
     private fun toggleStandaloneTimer(forceStart: Boolean = false) {
@@ -731,12 +792,13 @@ class MainActivity : AppCompatActivity() {
             // Pause
             isStandaloneTimerRunning = false
             standaloneCountDownTimer?.cancel()
-            binding.btnTimerToggle.text = "Iniciar"
+            binding.btnTimerToggle.text = "Continuar"
             soundHaptic.vibrateShort()
         } else {
-            // Start
+            // Start or Resume
             if (standaloneTimerRemainingSeconds <= 0) {
-                standaloneTimerRemainingSeconds = standaloneTimerTotalSeconds.coerceAtLeast(30)
+                standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
+                standaloneTimerTotalSeconds = selectedTimerBaseSeconds
             }
             isStandaloneTimerRunning = true
             binding.btnTimerToggle.text = "Pausar"
@@ -755,8 +817,15 @@ class MainActivity : AppCompatActivity() {
                 override fun onFinish() {
                     isStandaloneTimerRunning = false
                     binding.btnTimerToggle.text = "Iniciar"
-                    soundHaptic.playDone()
-                    Toast.makeText(this@MainActivity, "¡Tiempo completado!", Toast.LENGTH_LONG).show()
+                    soundHaptic.playTimerAlarm()
+
+                    // Reset countdown and display to the SELECTED timer's configured time!
+                    standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
+                    standaloneTimerTotalSeconds = selectedTimerBaseSeconds
+                    updateStandaloneTimerDisplay(selectedTimerBaseSeconds)
+                    binding.tvTimerLabel.text = selectedTimerName.uppercase()
+
+                    Toast.makeText(this@MainActivity, "¡Tiempo completado: $selectedTimerName!", Toast.LENGTH_LONG).show()
                 }
             }.start()
         }
@@ -765,10 +834,11 @@ class MainActivity : AppCompatActivity() {
     private fun resetStandaloneTimer() {
         isStandaloneTimerRunning = false
         standaloneCountDownTimer?.cancel()
-        standaloneTimerRemainingSeconds = standaloneTimerTotalSeconds
+        standaloneTimerTotalSeconds = selectedTimerBaseSeconds
+        standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
         updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
         binding.btnTimerToggle.text = "Iniciar"
-        binding.tvTimerLabel.text = "TEMPORIZADOR LIBRE"
+        binding.tvTimerLabel.text = selectedTimerName.uppercase()
         soundHaptic.vibrateShort()
     }
 
@@ -975,8 +1045,11 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            dbHelper.addQuickTimer(name, totalSeconds)
+            val newId = dbHelper.addQuickTimer(name, totalSeconds)
             loadQuickTimers()
+            val newTimer = QuickTimer(newId, name, totalSeconds)
+            selectQuickTimer(newTimer)
+            Toast.makeText(this, "Temporizador '$name' creado y seleccionado", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
 
