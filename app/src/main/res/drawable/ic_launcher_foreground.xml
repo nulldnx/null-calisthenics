@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Horizontal Bar -->
+    <path
+        android:pathData="M 22,32 L 86,32"
+        android:strokeWidth="5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Bar uprights -->
+    <path
+        android:pathData="M 26,32 L 26,88 M 82,32 L 82,88"
+        android:strokeWidth="3.5"
+        android:strokeColor="#757575"
+        android:strokeLineCap="round" />
+
+    <!-- Athlete Head -->
+    <path
+        android:pathData="M 54,42 A 5,5 0 1,1 53.99,42 Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Arms on Bar -->
+    <path
+        android:pathData="M 40,32 L 46,47 L 54,54 L 62,47 L 68,32"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Torso and Legs in L-Sit / Hollow hold -->
+    <path
+        android:pathData="M 54,54 L 54,68 L 68,68"
+        android:strokeWidth="4.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

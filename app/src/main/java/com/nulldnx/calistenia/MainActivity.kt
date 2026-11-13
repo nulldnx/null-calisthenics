@@ -1,0 +1,977 @@
+package com.nulldnx.calistenia
+
+import android.app.Dialog
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.nulldnx.calistenia.databinding.ActivityMainBinding
+import com.nulldnx.calistenia.databinding.DialogAddExerciseBinding
+import com.nulldnx.calistenia.databinding.DialogAddTimerBinding
+import com.nulldnx.calistenia.databinding.DialogEditRestBinding
+import com.nulldnx.calistenia.databinding.DialogSelectExercisesBinding
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var dbHelper: CalisteniaDbHelper
+    private lateinit var soundHaptic: SoundHapticManager
+    private lateinit var prefs: SharedPreferences
+
+    // --- Tab state ---
+    private enum class AppTab { TRAIN, EXERCISES, TIMER }
+    private var currentTab = AppTab.TRAIN
+
+    // --- Exercises Catalog State ---
+    private lateinit var exercisesAdapter: ExercisesAdapter
+    private var allExercises = mutableListOf<Exercise>()
+    private var selectedCategoryFilter: Category? = null
+    private var exerciseSearchQuery = ""
+
+    // --- Workout Routine Builder State ---
+    private val routineItems = mutableListOf<WorkoutItem>()
+    private lateinit var workoutConfigAdapter: WorkoutConfigAdapter
+
+    // --- Active Workout State ---
+    private enum class WorkoutPhase {
+        SERIES_ACTIVE,
+        SET_REST,
+        TRANSITION_REST,
+        EMOM_ACTIVE
+    }
+    private var isWorkoutActive = false
+    private var currentWorkoutIndex = 0
+    private var currentSetOrRound = 1
+    private var currentRepInput = 10
+    private var currentPhase = WorkoutPhase.SERIES_ACTIVE
+    private var activeCountDownTimer: CountDownTimer? = null
+    private var remainingRestSeconds: Long = 0
+
+    // EMOM timer state
+    private var emomSecondsLeft = 60
+    private var isEmomPaused = false
+
+    // --- Stopwatch State ---
+    private var isStopwatchRunning = false
+    private var stopwatchStartTime: Long = 0
+    private var stopwatchElapsedTime: Long = 0
+    private val stopwatchHandler = Handler(Looper.getMainLooper())
+    private val stopwatchRunnable = object : Runnable {
+        override fun run() {
+            if (isStopwatchRunning) {
+                val currentElapsed = stopwatchElapsedTime + (SystemClock.elapsedRealtime() - stopwatchStartTime)
+                updateStopwatchDisplay(currentElapsed)
+                stopwatchHandler.postDelayed(this, 40)
+            }
+        }
+    }
+
+    // --- Standalone Timer State ---
+    private lateinit var quickTimersAdapter: QuickTimersAdapter
+    private var standaloneTimerTotalSeconds = 60
+    private var standaloneTimerRemainingSeconds = 60
+    private var isStandaloneTimerRunning = false
+    private var standaloneCountDownTimer: CountDownTimer? = null
+
+    companion object {
+        private const val PREFS_NAME = "calistenia_prefs"
+        private const val KEY_THEME = "pref_theme"
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        applySavedTheme()
+
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        dbHelper = CalisteniaDbHelper(this)
+        soundHaptic = SoundHapticManager(this)
+
+        setupUI()
+        setupListeners()
+        loadData()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        activeCountDownTimer?.cancel()
+        standaloneCountDownTimer?.cancel()
+        stopwatchHandler.removeCallbacks(stopwatchRunnable)
+        soundHaptic.release()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    // Volume Key Interception for hands-free rep counting during series!
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (isWorkoutActive && currentPhase == WorkoutPhase.SERIES_ACTIVE) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                currentRepInput++
+                binding.tvRepCount.text = "$currentRepInput"
+                soundHaptic.vibrateShort()
+                return true
+            } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (currentRepInput > 0) {
+                    currentRepInput--
+                    binding.tvRepCount.text = "$currentRepInput"
+                    soundHaptic.vibrateShort()
+                }
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    // --- Theme Management ---
+    private fun applySavedTheme() {
+        val themePref = prefs.getString(KEY_THEME, "dark")
+        when (themePref) {
+            "light" -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+            else -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+        }
+    }
+
+    private fun isDarkMode(): Boolean {
+        val mode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return mode == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun toggleTheme() {
+        val newTheme = if (isDarkMode()) "light" else "dark"
+        prefs.edit().putString(KEY_THEME, newTheme).apply()
+        AppCompatDelegate.setDefaultNightMode(
+            if (newTheme == "dark") AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
+    }
+
+    // --- UI Setup ---
+    private fun setupUI() {
+        binding.btnThemeToggle.text = if (isDarkMode()) "Claro" else "Oscuro"
+
+        // Exercises Catalog RecyclerView
+        binding.rvExercises.layoutManager = LinearLayoutManager(this)
+        exercisesAdapter = ExercisesAdapter(
+            items = emptyList(),
+            onToggleFavorite = { exercise ->
+                dbHelper.toggleFavorite(exercise.id, exercise.isFavorite)
+                loadExercises()
+            },
+            onEditRest = { exercise -> showEditRestDialog(exercise) },
+            onDelete = { exercise ->
+                AlertDialog.Builder(this)
+                    .setTitle("Eliminar ejercicio")
+                    .setMessage("¿Deseas eliminar '${exercise.name}'?")
+                    .setPositiveButton("Eliminar") { _, _ ->
+                        dbHelper.deleteExercise(exercise.id)
+                        loadExercises()
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+        )
+        binding.rvExercises.adapter = exercisesAdapter
+
+        // Workout Routine Config RecyclerView
+        binding.rvWorkoutConfig.layoutManager = LinearLayoutManager(this)
+        workoutConfigAdapter = WorkoutConfigAdapter(
+            items = routineItems,
+            onRemoveItem = { pos ->
+                routineItems.removeAt(pos)
+                workoutConfigAdapter.notifyItemRemoved(pos)
+                updateRoutineUI()
+            }
+        )
+        binding.rvWorkoutConfig.adapter = workoutConfigAdapter
+
+        // Quick Timers RecyclerView
+        binding.rvQuickTimers.layoutManager = LinearLayoutManager(this)
+        quickTimersAdapter = QuickTimersAdapter(
+            items = emptyList(),
+            onRunTimer = { timer ->
+                launchStandaloneTimer(timer.name, timer.durationSeconds)
+            },
+            onDelete = { timer ->
+                dbHelper.deleteQuickTimer(timer.id)
+                loadQuickTimers()
+            }
+        )
+        binding.rvQuickTimers.adapter = quickTimersAdapter
+    }
+
+    // --- Listeners Setup ---
+    private fun setupListeners() {
+        binding.btnThemeToggle.setOnClickListener { toggleTheme() }
+
+        // Navigation Tabs
+        binding.tabTrain.setOnClickListener { switchTab(AppTab.TRAIN) }
+        binding.tabExercises.setOnClickListener { switchTab(AppTab.EXERCISES) }
+        binding.tabTimer.setOnClickListener { switchTab(AppTab.TIMER) }
+
+        // --- Exercises Tab Listeners ---
+        binding.catFilterAll.setOnClickListener { setCategoryFilter(null) }
+        binding.catFilterJalon.setOnClickListener { setCategoryFilter(Category.JALON) }
+        binding.catFilterEmpuje.setOnClickListener { setCategoryFilter(Category.EMPUJE) }
+        binding.catFilterPierna.setOnClickListener { setCategoryFilter(Category.PIERNA) }
+        binding.catFilterCore.setOnClickListener { setCategoryFilter(Category.CORE) }
+
+        binding.etSearchExercise.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                exerciseSearchQuery = s?.toString()?.trim() ?: ""
+                filterExercisesList()
+            }
+        })
+
+        binding.btnAddNewExercise.setOnClickListener { showAddExerciseDialog() }
+
+        // --- Routine Builder Listeners ---
+        binding.btnPickExercises.setOnClickListener { showSelectExercisesDialog() }
+        binding.btnStartWorkout.setOnClickListener { startWorkoutSession() }
+
+        // --- Active Workout Listeners ---
+        binding.btnRepMinus.setOnClickListener {
+            if (currentRepInput > 0) {
+                currentRepInput--
+                binding.tvRepCount.text = "$currentRepInput"
+                soundHaptic.vibrateShort()
+            }
+        }
+        binding.btnRepPlus.setOnClickListener {
+            currentRepInput++
+            binding.tvRepCount.text = "$currentRepInput"
+            soundHaptic.vibrateShort()
+        }
+        binding.btnCompleteSet.setOnClickListener { onCompleteSetClicked() }
+
+        binding.btnRestMinus15.setOnClickListener { adjustRestTimer(-15) }
+        binding.btnRestPlus15.setOnClickListener { adjustRestTimer(15) }
+        binding.btnSkipRest.setOnClickListener { skipRestTimer() }
+
+        binding.btnTransitionMinus30.setOnClickListener { adjustTransitionTimer(-30) }
+        binding.btnTransitionPlus30.setOnClickListener { adjustTransitionTimer(30) }
+        binding.btnStartNextExercise.setOnClickListener { startNextExerciseImmediately() }
+
+        // EMOM active listeners
+        binding.btnEmomRepMinus.setOnClickListener {
+            if (currentRepInput > 0) {
+                currentRepInput--
+                binding.tvEmomRepCount.text = "$currentRepInput"
+                soundHaptic.vibrateShort()
+            }
+        }
+        binding.btnEmomRepPlus.setOnClickListener {
+            currentRepInput++
+            binding.tvEmomRepCount.text = "$currentRepInput"
+            soundHaptic.vibrateShort()
+        }
+        binding.btnPauseEmom.setOnClickListener { toggleEmomPause() }
+
+        binding.btnAbortWorkout.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Terminar Sesión")
+                .setMessage("¿Deseas finalizar y guardar los datos registrados hasta ahora?")
+                .setPositiveButton("Finalizar") { _, _ -> finishWorkout(aborted = true) }
+                .setNegativeButton("Continuar Entrenando", null)
+                .show()
+        }
+
+        // --- Reloj Tab Listeners ---
+        binding.btnStopwatchToggle.setOnClickListener { toggleStopwatch() }
+        binding.btnStopwatchReset.setOnClickListener { resetStopwatch() }
+
+        binding.btnTimerToggle.setOnClickListener { toggleStandaloneTimer() }
+        binding.btnTimerReset.setOnClickListener { resetStandaloneTimer() }
+
+        binding.btnQuickAdd30s.setOnClickListener { addSecondsToStandaloneTimer(30) }
+        binding.btnQuickAdd1m.setOnClickListener { addSecondsToStandaloneTimer(60) }
+        binding.btnQuickAdd2m.setOnClickListener { addSecondsToStandaloneTimer(120) }
+        binding.btnQuickAdd5m.setOnClickListener { addSecondsToStandaloneTimer(300) }
+
+        binding.btnAddCustomTimer.setOnClickListener { showAddTimerDialog() }
+    }
+
+    private fun loadData() {
+        loadExercises()
+        loadQuickTimers()
+        updateRoutineUI()
+    }
+
+    private fun loadExercises() {
+        allExercises.clear()
+        allExercises.addAll(dbHelper.getAllExercises())
+        filterExercisesList()
+    }
+
+    private fun loadQuickTimers() {
+        val timers = dbHelper.getAllQuickTimers()
+        quickTimersAdapter.updateData(timers)
+    }
+
+    // --- Tab Switching ---
+    private fun switchTab(tab: AppTab) {
+        currentTab = tab
+
+        val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
+        val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        val selColor = ContextCompat.getColor(this, R.color.black)
+        val unselColor = ContextCompat.getColor(this, R.color.white)
+
+        binding.tabTrain.background = if (tab == AppTab.TRAIN) selBg else unselBg
+        binding.tabTrain.setTextColor(if (tab == AppTab.TRAIN) selColor else unselColor)
+
+        binding.tabExercises.background = if (tab == AppTab.EXERCISES) selBg else unselBg
+        binding.tabExercises.setTextColor(if (tab == AppTab.EXERCISES) selColor else unselColor)
+
+        binding.tabTimer.background = if (tab == AppTab.TIMER) selBg else unselBg
+        binding.tabTimer.setTextColor(if (tab == AppTab.TIMER) selColor else unselColor)
+
+        binding.viewTrain.visibility = if (tab == AppTab.TRAIN) View.VISIBLE else View.GONE
+        binding.viewExercises.visibility = if (tab == AppTab.EXERCISES) View.VISIBLE else View.GONE
+        binding.viewTimer.visibility = if (tab == AppTab.TIMER) View.VISIBLE else View.GONE
+    }
+
+    // --- Category Filter Logic ---
+    private fun setCategoryFilter(category: Category?) {
+        selectedCategoryFilter = category
+
+        val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
+        val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        val selColor = ContextCompat.getColor(this, R.color.black)
+        val unselColor = ContextCompat.getColor(this, R.color.white)
+
+        binding.catFilterAll.background = if (category == null) selBg else unselBg
+        binding.catFilterAll.setTextColor(if (category == null) selColor else unselColor)
+
+        binding.catFilterJalon.background = if (category == Category.JALON) selBg else unselBg
+        binding.catFilterJalon.setTextColor(if (category == Category.JALON) selColor else unselColor)
+
+        binding.catFilterEmpuje.background = if (category == Category.EMPUJE) selBg else unselBg
+        binding.catFilterEmpuje.setTextColor(if (category == Category.EMPUJE) selColor else unselColor)
+
+        binding.catFilterPierna.background = if (category == Category.PIERNA) selBg else unselBg
+        binding.catFilterPierna.setTextColor(if (category == Category.PIERNA) selColor else unselColor)
+
+        binding.catFilterCore.background = if (category == Category.CORE) selBg else unselBg
+        binding.catFilterCore.setTextColor(if (category == Category.CORE) selColor else unselColor)
+
+        filterExercisesList()
+    }
+
+    private fun filterExercisesList() {
+        val filtered = allExercises.filter { exercise ->
+            val matchCat = selectedCategoryFilter == null || exercise.category == selectedCategoryFilter
+            val matchQuery = exerciseSearchQuery.isEmpty() || exercise.name.contains(exerciseSearchQuery, ignoreCase = true)
+            matchCat && matchQuery
+        }
+        exercisesAdapter.updateData(filtered)
+    }
+
+    // --- Routine Builder ---
+    private fun updateRoutineUI() {
+        if (routineItems.isEmpty()) {
+            binding.tvEmptyRoutine.visibility = View.VISIBLE
+            binding.rvWorkoutConfig.visibility = View.GONE
+            binding.btnStartWorkout.visibility = View.GONE
+        } else {
+            binding.tvEmptyRoutine.visibility = View.GONE
+            binding.rvWorkoutConfig.visibility = View.VISIBLE
+            binding.btnStartWorkout.visibility = View.VISIBLE
+            workoutConfigAdapter.notifyDataSetChanged()
+        }
+    }
+
+    // --- Active Workout Engine ---
+    private fun startWorkoutSession() {
+        if (routineItems.isEmpty()) {
+            Toast.makeText(this, "Selecciona al menos 1 ejercicio", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        isWorkoutActive = true
+        currentWorkoutIndex = 0
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        binding.layoutRoutineBuilder.visibility = View.GONE
+        binding.layoutActiveWorkout.visibility = View.VISIBLE
+
+        loadActiveExercise()
+    }
+
+    private fun loadActiveExercise() {
+        if (currentWorkoutIndex >= routineItems.size) {
+            finishWorkout(aborted = false)
+            return
+        }
+
+        val item = routineItems[currentWorkoutIndex]
+        binding.tvActiveExerciseProgress.text = "Ejercicio ${currentWorkoutIndex + 1} de ${routineItems.size}"
+        binding.tvActiveExerciseName.text = item.exercise.name
+        binding.tvActiveCategoryBadge.text = item.exercise.category.displayName.uppercase()
+
+        currentSetOrRound = 1
+        currentRepInput = 10
+
+        if (item.mode == TrainingMode.SERIES) {
+            setupSeriesState()
+        } else {
+            setupEmomState()
+        }
+    }
+
+    private fun setupSeriesState() {
+        currentPhase = WorkoutPhase.SERIES_ACTIVE
+        val item = routineItems[currentWorkoutIndex]
+
+        binding.tvActiveSetInfo.text = "Serie $currentSetOrRound de ${item.targetSets} · Modo Series"
+        binding.tvRepCount.text = "$currentRepInput"
+
+        binding.stateSeriesActive.visibility = View.VISIBLE
+        binding.stateSetRest.visibility = View.GONE
+        binding.stateTransitionRest.visibility = View.GONE
+        binding.stateEmomActive.visibility = View.GONE
+
+        soundHaptic.playGo()
+    }
+
+    private fun onCompleteSetClicked() {
+        val item = routineItems[currentWorkoutIndex]
+        item.completedReps.add(currentRepInput)
+        soundHaptic.playTick()
+
+        if (currentSetOrRound < item.targetSets) {
+            // Next set -> Start Set Rest Countdown!
+            startSetRestCountdown(item.restSeconds)
+        } else {
+            // Completed all sets of this exercise!
+            if (currentWorkoutIndex < routineItems.size - 1) {
+                // More exercises remain -> Inter-exercise Transition Rest!
+                startTransitionRestCountdown(item.transitionRestSeconds)
+            } else {
+                // Completed the entire workout!
+                finishWorkout(aborted = false)
+            }
+        }
+    }
+
+    private fun startSetRestCountdown(durationSeconds: Int) {
+        currentPhase = WorkoutPhase.SET_REST
+        remainingRestSeconds = durationSeconds.toLong()
+
+        binding.stateSeriesActive.visibility = View.GONE
+        binding.stateSetRest.visibility = View.VISIBLE
+        binding.stateTransitionRest.visibility = View.GONE
+        binding.stateEmomActive.visibility = View.GONE
+
+        activeCountDownTimer?.cancel()
+        activeCountDownTimer = object : CountDownTimer(remainingRestSeconds * 1000, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                remainingRestSeconds = millisUntilFinished / 1000
+                updateRestTimerDisplay(remainingRestSeconds)
+                if (remainingRestSeconds in 1..3) {
+                    soundHaptic.playTick()
+                }
+            }
+
+            override fun onFinish() {
+                soundHaptic.playGo()
+                currentSetOrRound++
+                setupSeriesState()
+            }
+        }.start()
+    }
+
+    private fun updateRestTimerDisplay(seconds: Long) {
+        val mins = seconds / 60
+        val secs = seconds % 60
+        binding.tvSetRestTimer.text = String.format("%02d:%02d", mins, secs)
+    }
+
+    private fun adjustRestTimer(deltaSeconds: Int) {
+        val newDuration = (remainingRestSeconds + deltaSeconds).coerceAtLeast(5)
+        startSetRestCountdown(newDuration.toInt())
+    }
+
+    private fun skipRestTimer() {
+        activeCountDownTimer?.cancel()
+        soundHaptic.playGo()
+        currentSetOrRound++
+        setupSeriesState()
+    }
+
+    // Transition rest between different exercises
+    private fun startTransitionRestCountdown(durationSeconds: Int) {
+        currentPhase = WorkoutPhase.TRANSITION_REST
+        remainingRestSeconds = durationSeconds.toLong()
+
+        val currentEx = routineItems[currentWorkoutIndex].exercise.name
+        val nextEx = routineItems[currentWorkoutIndex + 1].exercise.name
+
+        binding.tvCompletedExerciseMsg.text = "¡${currentEx.uppercase()} COMPLETADO!"
+        binding.tvNextExerciseMsg.text = "Siguiente: $nextEx"
+
+        binding.stateSeriesActive.visibility = View.GONE
+        binding.stateSetRest.visibility = View.GONE
+        binding.stateTransitionRest.visibility = View.VISIBLE
+        binding.stateEmomActive.visibility = View.GONE
+
+        activeCountDownTimer?.cancel()
+        activeCountDownTimer = object : CountDownTimer(remainingRestSeconds * 1000, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                remainingRestSeconds = millisUntilFinished / 1000
+                val mins = remainingRestSeconds / 60
+                val secs = remainingRestSeconds % 60
+                binding.tvTransitionTimer.text = String.format("%02d:%02d", mins, secs)
+                if (remainingRestSeconds in 1..3) {
+                    soundHaptic.playTick()
+                }
+            }
+
+            override fun onFinish() {
+                soundHaptic.playGo()
+                currentWorkoutIndex++
+                loadActiveExercise()
+            }
+        }.start()
+    }
+
+    private fun adjustTransitionTimer(deltaSeconds: Int) {
+        val newDuration = (remainingRestSeconds + deltaSeconds).coerceAtLeast(10)
+        startTransitionRestCountdown(newDuration.toInt())
+    }
+
+    private fun startNextExerciseImmediately() {
+        activeCountDownTimer?.cancel()
+        soundHaptic.playGo()
+        currentWorkoutIndex++
+        loadActiveExercise()
+    }
+
+    // --- EMOM Engine ---
+    private fun setupEmomState() {
+        currentPhase = WorkoutPhase.EMOM_ACTIVE
+        val item = routineItems[currentWorkoutIndex]
+
+        binding.tvActiveSetInfo.text = "Ronda $currentSetOrRound de ${item.emomTotalRounds} · Intervalo ${item.emomIntervalSeconds}s"
+        binding.tvEmomRoundHeader.text = "EMOM: RONDA $currentSetOrRound DE ${item.emomTotalRounds}"
+        binding.tvEmomRepCount.text = "$currentRepInput"
+
+        binding.stateSeriesActive.visibility = View.GONE
+        binding.stateSetRest.visibility = View.GONE
+        binding.stateTransitionRest.visibility = View.GONE
+        binding.stateEmomActive.visibility = View.VISIBLE
+
+        soundHaptic.playGo()
+        startEmomRoundCountdown(item.emomIntervalSeconds)
+    }
+
+    private fun startEmomRoundCountdown(durationSeconds: Int) {
+        emomSecondsLeft = durationSeconds
+        isEmomPaused = false
+        binding.btnPauseEmom.text = "⏸ Pausar EMOM"
+
+        activeCountDownTimer?.cancel()
+        activeCountDownTimer = object : CountDownTimer(emomSecondsLeft * 1000L, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                emomSecondsLeft = (millisUntilFinished / 1000).toInt()
+                val mins = emomSecondsLeft / 60
+                val secs = emomSecondsLeft % 60
+                binding.tvEmomCountdown.text = String.format("%02d:%02d", mins, secs)
+                if (emomSecondsLeft in 1..3) {
+                    soundHaptic.playTick()
+                }
+            }
+
+            override fun onFinish() {
+                onEmomRoundFinished()
+            }
+        }.start()
+    }
+
+    private fun toggleEmomPause() {
+        val item = routineItems[currentWorkoutIndex]
+        if (isEmomPaused) {
+            isEmomPaused = false
+            binding.btnPauseEmom.text = "⏸ Pausar EMOM"
+            startEmomRoundCountdown(emomSecondsLeft)
+        } else {
+            isEmomPaused = true
+            binding.btnPauseEmom.text = "▶ Continuar EMOM"
+            activeCountDownTimer?.cancel()
+        }
+    }
+
+    private fun onEmomRoundFinished() {
+        val item = routineItems[currentWorkoutIndex]
+        item.completedReps.add(currentRepInput)
+        soundHaptic.playTick()
+
+        if (currentSetOrRound < item.emomTotalRounds) {
+            currentSetOrRound++
+            setupEmomState()
+        } else {
+            // EMOM completed!
+            if (currentWorkoutIndex < routineItems.size - 1) {
+                startTransitionRestCountdown(item.transitionRestSeconds)
+            } else {
+                finishWorkout(aborted = false)
+            }
+        }
+    }
+
+    // --- Finish Workout & Summary ---
+    private fun finishWorkout(aborted: Boolean) {
+        activeCountDownTimer?.cancel()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        isWorkoutActive = false
+
+        soundHaptic.playDone()
+
+        var totalReps = 0
+        var totalSets = 0
+        for (item in routineItems) {
+            val reps = item.totalReps
+            val sets = item.completedReps.size
+            totalReps += reps
+            totalSets += sets
+
+            if (sets > 0) {
+                dbHelper.logExerciseSession(
+                    exerciseName = item.exercise.name,
+                    category = item.exercise.category.displayName,
+                    mode = item.mode.displayName,
+                    setsOrRounds = sets,
+                    totalReps = reps
+                )
+            }
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(if (aborted) "Sesión Finalizada" else "¡Entrenamiento Completado! 💪")
+            .setMessage("Completaste $totalSets series/rondas y un total de $totalReps repeticiones.")
+            .setPositiveButton("Aceptar") { _, _ ->
+                binding.layoutActiveWorkout.visibility = View.GONE
+                binding.layoutRoutineBuilder.visibility = View.VISIBLE
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    // --- Reloj Tab: Stopwatch Engine ---
+    private fun toggleStopwatch() {
+        if (isStopwatchRunning) {
+            // Pause
+            isStopwatchRunning = false
+            stopwatchElapsedTime += SystemClock.elapsedRealtime() - stopwatchStartTime
+            binding.btnStopwatchToggle.text = "Iniciar"
+            soundHaptic.vibrateShort()
+        } else {
+            // Start
+            isStopwatchRunning = true
+            stopwatchStartTime = SystemClock.elapsedRealtime()
+            stopwatchHandler.post(stopwatchRunnable)
+            binding.btnStopwatchToggle.text = "Pausar"
+            soundHaptic.vibrateShort()
+        }
+    }
+
+    private fun resetStopwatch() {
+        isStopwatchRunning = false
+        stopwatchElapsedTime = 0
+        stopwatchStartTime = 0
+        stopwatchHandler.removeCallbacks(stopwatchRunnable)
+        binding.tvStopwatchDisplay.text = "00:00.0"
+        binding.btnStopwatchToggle.text = "Iniciar"
+        soundHaptic.vibrateShort()
+    }
+
+    private fun updateStopwatchDisplay(millis: Long) {
+        val totalSecs = millis / 1000
+        val mins = totalSecs / 60
+        val secs = totalSecs % 60
+        val tenths = (millis % 1000) / 100
+        binding.tvStopwatchDisplay.text = String.format("%02d:%02d.%d", mins, secs, tenths)
+    }
+
+    // --- Reloj Tab: Standalone Timer Engine ---
+    private fun launchStandaloneTimer(name: String, durationSeconds: Int) {
+        binding.tvTimerLabel.text = name.uppercase()
+        standaloneTimerTotalSeconds = durationSeconds
+        standaloneTimerRemainingSeconds = durationSeconds
+        updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+
+        toggleStandaloneTimer(forceStart = true)
+        Toast.makeText(this, "Iniciado: $name (${durationSeconds}s)", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun addSecondsToStandaloneTimer(secsToAdd: Int) {
+        standaloneTimerTotalSeconds += secsToAdd
+        standaloneTimerRemainingSeconds += secsToAdd
+        updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+    }
+
+    private fun toggleStandaloneTimer(forceStart: Boolean = false) {
+        if (isStandaloneTimerRunning && !forceStart) {
+            // Pause
+            isStandaloneTimerRunning = false
+            standaloneCountDownTimer?.cancel()
+            binding.btnTimerToggle.text = "Iniciar"
+            soundHaptic.vibrateShort()
+        } else {
+            // Start
+            if (standaloneTimerRemainingSeconds <= 0) {
+                standaloneTimerRemainingSeconds = standaloneTimerTotalSeconds.coerceAtLeast(30)
+            }
+            isStandaloneTimerRunning = true
+            binding.btnTimerToggle.text = "Pausar"
+            soundHaptic.playGo()
+
+            standaloneCountDownTimer?.cancel()
+            standaloneCountDownTimer = object : CountDownTimer(standaloneTimerRemainingSeconds * 1000L, 1000) {
+                override fun onTick(millisUntilFinished: Long) {
+                    standaloneTimerRemainingSeconds = (millisUntilFinished / 1000).toInt()
+                    updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+                    if (standaloneTimerRemainingSeconds in 1..3) {
+                        soundHaptic.playTick()
+                    }
+                }
+
+                override fun onFinish() {
+                    isStandaloneTimerRunning = false
+                    binding.btnTimerToggle.text = "Iniciar"
+                    soundHaptic.playDone()
+                    Toast.makeText(this@MainActivity, "¡Tiempo completado!", Toast.LENGTH_LONG).show()
+                }
+            }.start()
+        }
+    }
+
+    private fun resetStandaloneTimer() {
+        isStandaloneTimerRunning = false
+        standaloneCountDownTimer?.cancel()
+        standaloneTimerRemainingSeconds = standaloneTimerTotalSeconds
+        updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+        binding.btnTimerToggle.text = "Iniciar"
+        binding.tvTimerLabel.text = "TEMPORIZADOR LIBRE"
+        soundHaptic.vibrateShort()
+    }
+
+    private fun updateStandaloneTimerDisplay(seconds: Int) {
+        val mins = seconds / 60
+        val secs = seconds % 60
+        binding.tvTimerDisplay.text = String.format("%02d:%02d", mins, secs)
+    }
+
+    // --- Dialogs ---
+
+    private fun showSelectExercisesDialog() {
+        val dialog = Dialog(this)
+        val dBinding = DialogSelectExercisesBinding.inflate(layoutInflater)
+        dialog.setContentView(dBinding.root)
+        dialog.window?.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+        val selectedIds = mutableSetOf<Long>()
+        // Already picked items
+        routineItems.forEach { selectedIds.add(it.exercise.id) }
+
+        var dialogCategoryFilter: Category? = null
+
+        fun getFilteredDialogList(): List<Exercise> {
+            return allExercises.filter { dialogCategoryFilter == null || it.category == dialogCategoryFilter }
+        }
+
+        val adapter = SelectableExercisesAdapter(
+            items = getFilteredDialogList(),
+            selectedIds = selectedIds,
+            onSelectionChanged = { count ->
+                dBinding.btnAddSelected.text = "Agregar ($count)"
+            }
+        )
+        dBinding.rvSelectableExercises.layoutManager = LinearLayoutManager(this)
+        dBinding.rvSelectableExercises.adapter = adapter
+        dBinding.btnAddSelected.text = "Agregar (${selectedIds.size})"
+
+        val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
+        val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        val selColor = ContextCompat.getColor(this, R.color.black)
+        val unselColor = ContextCompat.getColor(this, R.color.white)
+
+        fun updateChips() {
+            dBinding.filterAll.background = if (dialogCategoryFilter == null) selBg else unselBg
+            dBinding.filterAll.setTextColor(if (dialogCategoryFilter == null) selColor else unselColor)
+
+            dBinding.filterJalon.background = if (dialogCategoryFilter == Category.JALON) selBg else unselBg
+            dBinding.filterJalon.setTextColor(if (dialogCategoryFilter == Category.JALON) selColor else unselColor)
+
+            dBinding.filterEmpuje.background = if (dialogCategoryFilter == Category.EMPUJE) selBg else unselBg
+            dBinding.filterEmpuje.setTextColor(if (dialogCategoryFilter == Category.EMPUJE) selColor else unselColor)
+
+            dBinding.filterPierna.background = if (dialogCategoryFilter == Category.PIERNA) selBg else unselBg
+            dBinding.filterPierna.setTextColor(if (dialogCategoryFilter == Category.PIERNA) selColor else unselColor)
+
+            dBinding.filterCore.background = if (dialogCategoryFilter == Category.CORE) selBg else unselBg
+            dBinding.filterCore.setTextColor(if (dialogCategoryFilter == Category.CORE) selColor else unselColor)
+
+            adapter.updateData(getFilteredDialogList())
+        }
+
+        dBinding.filterAll.setOnClickListener { dialogCategoryFilter = null; updateChips() }
+        dBinding.filterJalon.setOnClickListener { dialogCategoryFilter = Category.JALON; updateChips() }
+        dBinding.filterEmpuje.setOnClickListener { dialogCategoryFilter = Category.EMPUJE; updateChips() }
+        dBinding.filterPierna.setOnClickListener { dialogCategoryFilter = Category.PIERNA; updateChips() }
+        dBinding.filterCore.setOnClickListener { dialogCategoryFilter = Category.CORE; updateChips() }
+
+        dBinding.btnCancel.setOnClickListener { dialog.dismiss() }
+        dBinding.btnAddSelected.setOnClickListener {
+            // Keep existing and add newly selected
+            val existingIds = routineItems.map { it.exercise.id }.toSet()
+            for (id in selectedIds) {
+                if (!existingIds.contains(id)) {
+                    val ex = allExercises.find { it.id == id }
+                    if (ex != null) {
+                        routineItems.add(WorkoutItem(exercise = ex))
+                    }
+                }
+            }
+            // Remove unselected
+            routineItems.removeAll { !selectedIds.contains(it.exercise.id) }
+
+            updateRoutineUI()
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun showAddExerciseDialog() {
+        val dialog = Dialog(this)
+        val dBinding = DialogAddExerciseBinding.inflate(layoutInflater)
+        dialog.setContentView(dBinding.root)
+        dialog.window?.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+        var chosenCat = Category.JALON
+
+        val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
+        val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        val selColor = ContextCompat.getColor(this, R.color.black)
+        val unselColor = ContextCompat.getColor(this, R.color.white)
+
+        fun updateCatSelection() {
+            dBinding.chipJalon.background = if (chosenCat == Category.JALON) selBg else unselBg
+            dBinding.chipJalon.setTextColor(if (chosenCat == Category.JALON) selColor else unselColor)
+
+            dBinding.chipEmpuje.background = if (chosenCat == Category.EMPUJE) selBg else unselBg
+            dBinding.chipEmpuje.setTextColor(if (chosenCat == Category.EMPUJE) selColor else unselColor)
+
+            dBinding.chipPierna.background = if (chosenCat == Category.PIERNA) selBg else unselBg
+            dBinding.chipPierna.setTextColor(if (chosenCat == Category.PIERNA) selColor else unselColor)
+
+            dBinding.chipCore.background = if (chosenCat == Category.CORE) selBg else unselBg
+            dBinding.chipCore.setTextColor(if (chosenCat == Category.CORE) selColor else unselColor)
+        }
+
+        dBinding.chipJalon.setOnClickListener { chosenCat = Category.JALON; updateCatSelection() }
+        dBinding.chipEmpuje.setOnClickListener { chosenCat = Category.EMPUJE; updateCatSelection() }
+        dBinding.chipPierna.setOnClickListener { chosenCat = Category.PIERNA; updateCatSelection() }
+        dBinding.chipCore.setOnClickListener { chosenCat = Category.CORE; updateCatSelection() }
+
+        dBinding.btnCancel.setOnClickListener { dialog.dismiss() }
+        dBinding.btnSaveExercise.setOnClickListener {
+            val name = dBinding.etExerciseName.text.toString().trim()
+            if (name.isEmpty()) {
+                Toast.makeText(this, "Escribe el nombre del ejercicio", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val rest = dBinding.etDefaultRest.text.toString().toIntOrNull() ?: 90
+
+            dbHelper.addExercise(name, chosenCat, rest)
+            loadExercises()
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun showEditRestDialog(exercise: Exercise) {
+        val dialog = Dialog(this)
+        val dBinding = DialogEditRestBinding.inflate(layoutInflater)
+        dialog.setContentView(dBinding.root)
+        dialog.window?.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+        dBinding.tvExerciseName.text = exercise.name
+        dBinding.etRestInput.setText("${exercise.defaultRestSeconds}")
+
+        dBinding.btnPreset45.setOnClickListener { dBinding.etRestInput.setText("45") }
+        dBinding.btnPreset60.setOnClickListener { dBinding.etRestInput.setText("60") }
+        dBinding.btnPreset90.setOnClickListener { dBinding.etRestInput.setText("90") }
+        dBinding.btnPreset120.setOnClickListener { dBinding.etRestInput.setText("120") }
+
+        dBinding.btnCancel.setOnClickListener { dialog.dismiss() }
+        dBinding.btnSaveRest.setOnClickListener {
+            val rest = dBinding.etRestInput.text.toString().toIntOrNull() ?: exercise.defaultRestSeconds
+            dbHelper.updateDefaultRest(exercise.id, rest)
+            loadExercises()
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun showAddTimerDialog() {
+        val dialog = Dialog(this)
+        val dBinding = DialogAddTimerBinding.inflate(layoutInflater)
+        dialog.setContentView(dBinding.root)
+        dialog.window?.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+        dBinding.btnCancel.setOnClickListener { dialog.dismiss() }
+        dBinding.btnSaveTimer.setOnClickListener {
+            val name = dBinding.etTimerName.text.toString().trim()
+            if (name.isEmpty()) {
+                Toast.makeText(this, "Indica un nombre para el temporizador", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val mins = dBinding.etTimerMinutes.text.toString().toIntOrNull() ?: 0
+            val secs = dBinding.etTimerSeconds.text.toString().toIntOrNull() ?: 0
+            val totalSeconds = (mins * 60) + secs
+            if (totalSeconds <= 0) {
+                Toast.makeText(this, "La duración debe ser mayor a 0", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            dbHelper.addQuickTimer(name, totalSeconds)
+            loadQuickTimers()
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+}
