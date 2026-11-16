@@ -1,6 +1,7 @@
 package com.nulldnx.calistenia
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.ToneGenerator
@@ -21,11 +22,12 @@ class SoundHapticManager(private val context: Context) {
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
+    // Try STREAM_MUSIC first (user-controlled media volume for workouts), fallback to STREAM_ALARM or STREAM_NOTIFICATION
     private var toneGenerator: ToneGenerator? = try {
-        ToneGenerator(AudioManager.STREAM_ALARM, 100)
+        ToneGenerator(AudioManager.STREAM_MUSIC, 100)
     } catch (_: Exception) {
         try {
-            ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            ToneGenerator(AudioManager.STREAM_ALARM, 100)
         } catch (_: Exception) {
             try {
                 ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
@@ -37,54 +39,61 @@ class SoundHapticManager(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun playTick() {
+    private fun playToneSafe(toneType: Int, durationMs: Int) {
+        val tg = toneGenerator ?: return
         try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 70)
-        } catch (_: Exception) {}
+            tg.startTone(toneType, durationMs)
+        } catch (_: Exception) {
+            try {
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP, durationMs)
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun playTick() {
+        playToneSafe(ToneGenerator.TONE_PROP_BEEP, 70)
         vibrate(35)
     }
 
     fun playGo() {
-        try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
-        } catch (_: Exception) {}
+        playToneSafe(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 220)
         vibrate(120)
     }
 
     /**
      * Loud, unmistakable beep sequence and vibration when a countdown timer reaches 0.
-     * Fires a triple-beep sequence and plays system notification chime.
+     * Fires a triple-beep sequence and plays system notification chime via USAGE_MEDIA.
      */
     fun playTimerAlarm() {
-        // 1. Triple beep sequence via ToneGenerator
-        val tg = toneGenerator
-        if (tg != null) {
-            try {
-                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 220)
-                mainHandler.postDelayed({
-                    try {
-                        tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 220)
-                        mainHandler.postDelayed({
-                            try {
-                                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 450)
-                            } catch (_: Exception) {}
-                        }, 280)
-                    } catch (_: Exception) {}
-                }, 280)
-            } catch (_: Exception) {
-                try {
-                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 600)
-                } catch (_: Exception) {}
-            }
-        }
+        // 1. Loud triple beep sequence via ToneGenerator (universal CDMA_ALERT_CALL_GUARD / BEEP)
+        playToneSafe(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 200)
+        mainHandler.postDelayed({
+            playToneSafe(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 200)
+            mainHandler.postDelayed({
+                playToneSafe(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 450)
+            }, 260)
+        }, 260)
 
-        // 2. Play system alert / notification sound via RingtoneManager
+        // 2. Play system alert / notification sound via RingtoneManager forced to media/sonification channel
         try {
             val alertUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+
             if (alertUri != null) {
                 val ringtone = RingtoneManager.getRingtone(context.applicationContext, alertUri)
-                ringtone?.play()
+                if (ringtone != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        ringtone.audioAttributes = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        ringtone.streamType = AudioManager.STREAM_MUSIC
+                    }
+                    ringtone.play()
+                }
             }
         } catch (_: Exception) {}
 
