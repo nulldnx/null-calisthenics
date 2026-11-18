@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Calistenia</string>
-    <string name="tab_train">Entrenar</string>
-    <string name="tab_exercises">Ejercicios</string>
-    <string name="tab_timer">Reloj</string>
+    <string name="app_name">Calisthenics</string>
+    <string name="tab_train">Workout</string>
+    <string name="tab_exercises">Exercises</string>
+    <string name="tab_timer">Timer</string>
 
     <!-- Categories -->
-    <string name="cat_pull">Jalón</string>
-    <string name="cat_push">Empuje</string>
-    <string name="cat_legs">Pierna</string>
+    <string name="cat_pull">Pull</string>
+    <string name="cat_push">Push</string>
+    <string name="cat_legs">Legs</string>
     <string name="cat_core">Core</string>
 
     <!-- Workout modes -->
-    <string name="mode_series">Series</string>
+    <string name="mode_series">Sets</string>
     <string name="mode_emom">EMOM</string>
 </resources>

@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Nuevo Ejercicio"
+        android:text="New Exercise"
         android:textColor="?attr/appTextPrimaryColor"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -18,7 +18,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:text="Nombre del ejercicio:"
+        android:text="Exercise name:"
         android:textColor="?attr/appTextSecondaryColor"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -29,7 +29,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:background="@drawable/bg_input"
-        android:hint="Ej. Fondos en anillas"
+        android:hint="e.g. Ring dips"
         android:importantForAutofill="no"
         android:inputType="textCapSentences"
         android:padding="12dp"
@@ -41,7 +41,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:text="Patrón de movimiento:"
+        android:text="Movement pattern:"
         android:textColor="?attr/appTextSecondaryColor"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -64,7 +64,7 @@
             android:gravity="center"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:text="Jalón"
+            android:text="Pull"
             android:textColor="?attr/appBackgroundColor"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -82,7 +82,7 @@
             android:gravity="center"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:text="Empuje"
+            android:text="Push"
             android:textColor="?attr/appTextPrimaryColor"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -100,7 +100,7 @@
             android:gravity="center"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:text="Pierna"
+            android:text="Legs"
             android:textColor="?attr/appTextPrimaryColor"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -127,7 +127,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:text="Descanso sugerido (segundos):"
+        android:text="Suggested rest (seconds):"
         android:textColor="?attr/appTextSecondaryColor"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -167,7 +167,7 @@
             android:paddingTop="10dp"
             android:paddingEnd="16dp"
             android:paddingBottom="10dp"
-            android:text="Cancelar"
+            android:text="Cancel"
             android:textColor="?attr/appTextSecondaryColor"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -184,7 +184,7 @@
             android:paddingTop="10dp"
             android:paddingEnd="18dp"
             android:paddingBottom="10dp"
-            android:text="Guardar"
+            android:text="Save"
             android:textColor="?attr/appBackgroundColor"
             android:textSize="14sp"
             android:textStyle="bold" />

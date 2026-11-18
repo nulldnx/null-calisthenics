@@ -75,34 +75,34 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
     private fun seedDefaultData(db: SQLiteDatabase) {
         // Seed Exercises
         val defaults = listOf(
-            // Jalón
-            Triple("Dominadas pronas", Category.JALON, 90),
-            Triple("Dominadas supinas (Chin-ups)", Category.JALON, 90),
-            Triple("Dominadas neutras", Category.JALON, 90),
-            Triple("Remo australiano / invertido", Category.JALON, 60),
+            // Pull
+            Triple("Pull-ups (Overhand)", Category.JALON, 90),
+            Triple("Chin-ups (Underhand)", Category.JALON, 90),
+            Triple("Neutral grip pull-ups", Category.JALON, 90),
+            Triple("Australian / Inverted rows", Category.JALON, 60),
             Triple("Muscle-up", Category.JALON, 120),
 
-            // Empuje
-            Triple("Fondos en paralelas (Dips)", Category.EMPUJE, 90),
-            Triple("Flexiones estándar (Push-ups)", Category.EMPUJE, 60),
-            Triple("Flexiones diamante", Category.EMPUJE, 60),
-            Triple("Flexiones declinadas", Category.EMPUJE, 60),
-            Triple("Pike pushups", Category.EMPUJE, 75),
-            Triple("Handstand pushups (HSPU)", Category.EMPUJE, 120),
+            // Push
+            Triple("Parallel bar dips", Category.EMPUJE, 90),
+            Triple("Standard push-ups", Category.EMPUJE, 60),
+            Triple("Diamond push-ups", Category.EMPUJE, 60),
+            Triple("Decline push-ups", Category.EMPUJE, 60),
+            Triple("Pike push-ups", Category.EMPUJE, 75),
+            Triple("Handstand push-ups (HSPU)", Category.EMPUJE, 120),
 
-            // Pierna
-            Triple("Sentadillas con peso corporal", Category.PIERNA, 60),
-            Triple("Sentadillas búlgaras", Category.PIERNA, 75),
+            // Legs
+            Triple("Bodyweight squats", Category.PIERNA, 60),
+            Triple("Bulgarian split squats", Category.PIERNA, 75),
             Triple("Pistol squats", Category.PIERNA, 90),
-            Triple("Zancadas / Estocadas", Category.PIERNA, 60),
-            Triple("Elevación de gemelos", Category.PIERNA, 45),
+            Triple("Lunges", Category.PIERNA, 60),
+            Triple("Calf raises", Category.PIERNA, 45),
 
             // Core
             Triple("Hollow body hold", Category.CORE, 45),
-            Triple("Elevación de piernas en barra", Category.CORE, 60),
-            Triple("Plancha abdominal (Plank)", Category.CORE, 45),
-            Triple("L-Sit en paralelas / suelo", Category.CORE, 60),
-            Triple("Rueda abdominal", Category.CORE, 60)
+            Triple("Hanging leg raises", Category.CORE, 60),
+            Triple("Plank", Category.CORE, 45),
+            Triple("L-Sit on bars / floor", Category.CORE, 60),
+            Triple("Ab wheel rollout", Category.CORE, 60)
         )
 
         for (item in defaults) {
@@ -118,11 +118,11 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
         // Seed Quick Timers
         val defaultTimers = listOf(
-            "Descanso corto" to 30,
-            "Descanso estándar" to 60,
-            "Descanso fuerza" to 90,
-            "Recuperación" to 120,
-            "Pausa larga" to 180
+            "Short rest" to 30,
+            "Standard rest" to 60,
+            "Strength rest" to 90,
+            "Recovery" to 120,
+            "Long rest" to 180
         )
         for (timer in defaultTimers) {
             val cv = ContentValues().apply {

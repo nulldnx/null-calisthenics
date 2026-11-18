@@ -69,7 +69,7 @@
             android:gravity="center"
             android:paddingTop="7dp"
             android:paddingBottom="7dp"
-            android:text="Series"
+            android:text="Sets"
             android:textColor="?attr/appBackgroundColor"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -115,7 +115,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Series:"
+                android:text="Sets:"
                 android:textColor="?attr/appTextSecondaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -172,7 +172,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Descanso:"
+                android:text="Rest:"
                 android:textColor="?attr/appTextSecondaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -239,7 +239,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Rondas:"
+                android:text="Rounds:"
                 android:textColor="?attr/appTextSecondaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -296,7 +296,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Cada:"
+                android:text="Every:"
                 android:textColor="?attr/appTextSecondaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />

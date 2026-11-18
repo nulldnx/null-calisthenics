@@ -38,7 +38,7 @@
             android:paddingTop="8dp"
             android:paddingEnd="12dp"
             android:paddingBottom="8dp"
-            android:text="Oscuro"
+            android:text="Dark"
             android:textColor="?attr/appTextPrimaryColor"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -75,7 +75,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Rutina del Día"
+                    android:text="Daily Routine"
                     android:textColor="?attr/appTextPrimaryColor"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -84,7 +84,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Selecciona tus ejercicios de hoy (híbrido Series / EMOM):"
+                    android:text="Select today's exercises (hybrid Sets / EMOM):"
                     android:textColor="?attr/appTextSecondaryColor"
                     android:textSize="13sp" />
 
@@ -100,7 +100,7 @@
                     android:gravity="center"
                     android:paddingTop="12dp"
                     android:paddingBottom="12dp"
-                    android:text="+ Seleccionar Ejercicios"
+                    android:text="+ Select Exercises"
                     android:textColor="?attr/appBackgroundColor"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -112,7 +112,7 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="No has seleccionado ejercicios.\nToca '+ Seleccionar Ejercicios' para armar tu sesión."
+                    android:text="No exercises selected.\nTap '+ Select Exercises' to build your session."
                     android:textColor="?attr/appTextSecondaryColor"
                     android:textSize="14sp"
                     android:visibility="visible" />
@@ -139,7 +139,7 @@
                     android:gravity="center"
                     android:paddingTop="14dp"
                     android:paddingBottom="14dp"
-                    android:text="⚡ ¡INICIAR ENTRENAMIENTO!"
+                    android:text="⚡ START WORKOUT!"
                     android:textColor="?attr/appBackgroundColor"
                     android:textSize="16sp"
                     android:textStyle="bold"
@@ -176,7 +176,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Ejercicio 1 de 3"
+                            android:text="Exercise 1 of 3"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -190,7 +190,7 @@
                             android:paddingTop="2dp"
                             android:paddingEnd="8dp"
                             android:paddingBottom="2dp"
-                            android:text="EMPUJE"
+                            android:text="PUSH"
                             android:textColor="?attr/appBackgroundColor"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -201,7 +201,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Fondos en paralelas"
+                        android:text="Parallel bar dips"
                         android:textColor="?attr/appTextPrimaryColor"
                         android:textSize="22sp"
                         android:textStyle="bold" />
@@ -211,7 +211,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Serie 1 de 4 · Modo Series"
+                        android:text="Set 1 of 4 · Sets Mode"
                         android:textColor="?attr/appTextSecondaryColor"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -235,7 +235,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="REPETICIONES"
+                            android:text="REPETITIONS"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -289,7 +289,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="16dp"
-                            android:text="Tip: Puedes presionar botón 'Volumen +' para sumar rep"
+                            android:text="Tip: Press 'Volume +' button to add reps"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="12sp" />
 
@@ -304,7 +304,7 @@
                             android:gravity="center"
                             android:paddingTop="16dp"
                             android:paddingBottom="16dp"
-                            android:text="✓ COMPLETAR SERIE (Descansar)"
+                            android:text="✓ COMPLETE SET (Rest)"
                             android:textColor="?attr/appBackgroundColor"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -322,7 +322,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="DESCANSO ENTRE SERIES"
+                            android:text="REST BETWEEN SETS"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -389,7 +389,7 @@
                             android:gravity="center"
                             android:paddingTop="16dp"
                             android:paddingBottom="16dp"
-                            android:text="⏩ SALTAR DESCANSO (Siguiente serie)"
+                            android:text="⏩ SKIP REST (Next set)"
                             android:textColor="?attr/appBackgroundColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -408,7 +408,7 @@
                             android:id="@+id/tvCompletedExerciseMsg"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="¡FONDOS COMPLETADOS!"
+                            android:text="DIPS COMPLETED!"
                             android:textColor="?attr/appTextPrimaryColor"
                             android:textSize="18sp"
                             android:textStyle="bold" />
@@ -418,7 +418,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Siguiente: Dominadas pronas"
+                            android:text="Next: Pull-ups"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="15sp" />
 
@@ -483,7 +483,7 @@
                             android:gravity="center"
                             android:paddingTop="16dp"
                             android:paddingBottom="16dp"
-                            android:text="⚡ EMPEZAR YA (Siguiente ejercicio)"
+                            android:text="⚡ START NOW (Next exercise)"
                             android:textColor="?attr/appBackgroundColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -502,7 +502,7 @@
                             android:id="@+id/tvEmomRoundHeader"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="EMOM: RONDA 1 DE 10"
+                            android:text="EMOM: ROUND 1 OF 10"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -521,7 +521,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="Reps en esta ronda:"
+                            android:text="Reps in this round:"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="14sp" />
 
@@ -581,7 +581,7 @@
                             android:paddingTop="10dp"
                             android:paddingEnd="16dp"
                             android:paddingBottom="10dp"
-                            android:text="⏸ Pausar EMOM"
+                            android:text="⏸ Pause EMOM"
                             android:textColor="?attr/appTextPrimaryColor"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -601,7 +601,7 @@
                     android:gravity="center"
                     android:paddingTop="12dp"
                     android:paddingBottom="12dp"
-                    android:text="Terminar Sesión"
+                    android:text="End Session"
                     android:textColor="?attr/appTextSecondaryColor"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -645,7 +645,7 @@
                         android:paddingTop="8dp"
                         android:paddingEnd="14dp"
                         android:paddingBottom="8dp"
-                        android:text="Todos"
+                        android:text="All"
                         android:textColor="?attr/appBackgroundColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -662,7 +662,7 @@
                         android:paddingTop="8dp"
                         android:paddingEnd="14dp"
                         android:paddingBottom="8dp"
-                        android:text="Jalón"
+                        android:text="Pull"
                         android:textColor="?attr/appTextPrimaryColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -679,7 +679,7 @@
                         android:paddingTop="8dp"
                         android:paddingEnd="14dp"
                         android:paddingBottom="8dp"
-                        android:text="Empuje"
+                        android:text="Push"
                         android:textColor="?attr/appTextPrimaryColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -696,7 +696,7 @@
                         android:paddingTop="8dp"
                         android:paddingEnd="14dp"
                         android:paddingBottom="8dp"
-                        android:text="Pierna"
+                        android:text="Legs"
                         android:textColor="?attr/appTextPrimaryColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -754,7 +754,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:background="@null"
-                        android:hint="Buscar ejercicio..."
+                        android:hint="Search exercise..."
                         android:importantForAutofill="no"
                         android:inputType="text"
                         android:singleLine="true"
@@ -775,7 +775,7 @@
                     android:paddingTop="8dp"
                     android:paddingEnd="14dp"
                     android:paddingBottom="8dp"
-                    android:text="+ Nuevo"
+                    android:text="+ New"
                     android:textColor="?attr/appBackgroundColor"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -822,7 +822,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="CRONÓMETRO"
+                        android:text="STOPWATCH"
                         android:textColor="?attr/appTextSecondaryColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -854,7 +854,7 @@
                             android:gravity="center"
                             android:paddingTop="12dp"
                             android:paddingBottom="12dp"
-                            android:text="Iniciar"
+                            android:text="Start"
                             android:textColor="?attr/appBackgroundColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -870,7 +870,7 @@
                             android:gravity="center"
                             android:paddingTop="12dp"
                             android:paddingBottom="12dp"
-                            android:text="Reiniciar"
+                            android:text="Reset"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -891,7 +891,7 @@
                         android:id="@+id/tvTimerLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="TEMPORIZADOR LIBRE"
+                        android:text="FREE TIMER"
                         android:textColor="?attr/appTextSecondaryColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -998,7 +998,7 @@
                             android:gravity="center"
                             android:paddingTop="12dp"
                             android:paddingBottom="12dp"
-                            android:text="Iniciar"
+                            android:text="Start"
                             android:textColor="?attr/appBackgroundColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -1014,7 +1014,7 @@
                             android:gravity="center"
                             android:paddingTop="12dp"
                             android:paddingBottom="12dp"
-                            android:text="Reiniciar"
+                            android:text="Reset"
                             android:textColor="?attr/appTextSecondaryColor"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -1033,7 +1033,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Temporizadores Guardados"
+                        android:text="Saved Timers"
                         android:textColor="?attr/appTextPrimaryColor"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -1049,7 +1049,7 @@
                         android:paddingTop="6dp"
                         android:paddingEnd="12dp"
                         android:paddingBottom="6dp"
-                        android:text="+ Crear"
+                        android:text="+ Create"
                         android:textColor="?attr/appTextPrimaryColor"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -1090,7 +1090,7 @@
             android:gravity="center"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
-            android:text="⚡ Entrenar"
+            android:text="⚡ Workout"
             android:textColor="?attr/appBackgroundColor"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -1108,7 +1108,7 @@
             android:gravity="center"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
-            android:text="📋 Ejercicios"
+            android:text="📋 Exercises"
             android:textColor="?attr/appTextPrimaryColor"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -1126,7 +1126,7 @@
             android:gravity="center"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
-            android:text="⏱ Reloj"
+            android:text="⏱ Timer"
             android:textColor="?attr/appTextPrimaryColor"
             android:textSize="14sp"
             android:textStyle="bold" />

@@ -26,7 +26,7 @@ class ExercisesAdapter(
 
         binding.tvExerciseName.text = item.name
         binding.tvCategoryBadge.text = item.category.displayName.uppercase()
-        binding.tvDefaultRest.text = "Descanso: ${item.defaultRestSeconds}s"
+        binding.tvDefaultRest.text = "Rest: ${item.defaultRestSeconds}s"
 
         binding.btnFav.text = if (item.isFavorite) "★" else "☆"
 

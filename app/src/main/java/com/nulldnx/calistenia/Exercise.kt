@@ -3,9 +3,9 @@ package com.nulldnx.calistenia
 import java.io.Serializable
 
 enum class Category(val displayName: String) : Serializable {
-    JALON("Jalón"),
-    EMPUJE("Empuje"),
-    PIERNA("Pierna"),
+    JALON("Pull"),
+    EMPUJE("Push"),
+    PIERNA("Legs"),
     CORE("Core");
 
     companion object {

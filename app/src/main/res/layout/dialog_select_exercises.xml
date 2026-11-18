@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Seleccionar Ejercicios"
+        android:text="Select Exercises"
         android:textColor="?attr/appTextPrimaryColor"
         android:textSize="18sp"
         android:textStyle="bold" />
@@ -37,7 +37,7 @@
                 android:paddingTop="6dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
-                android:text="Todos"
+                android:text="All"
                 android:textColor="?attr/appBackgroundColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -54,7 +54,7 @@
                 android:paddingTop="6dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
-                android:text="Jalón"
+                android:text="Pull"
                 android:textColor="?attr/appTextPrimaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -71,7 +71,7 @@
                 android:paddingTop="6dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
-                android:text="Empuje"
+                android:text="Push"
                 android:textColor="?attr/appTextPrimaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -88,7 +88,7 @@
                 android:paddingTop="6dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
-                android:text="Pierna"
+                android:text="Legs"
                 android:textColor="?attr/appTextPrimaryColor"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -138,7 +138,7 @@
             android:gravity="center"
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
-            android:text="Cancelar"
+            android:text="Cancel"
             android:textColor="?attr/appTextSecondaryColor"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -155,7 +155,7 @@
             android:gravity="center"
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
-            android:text="Agregar (0)"
+            android:text="Add (0)"
             android:textColor="?attr/appBackgroundColor"
             android:textSize="14sp"
             android:textStyle="bold" />

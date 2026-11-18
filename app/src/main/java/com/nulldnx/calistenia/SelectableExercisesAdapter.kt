@@ -25,7 +25,7 @@ class SelectableExercisesAdapter(
         val isSelected = selectedIds.contains(item.id)
 
         binding.tvExerciseName.text = item.name
-        binding.tvCategoryLabel.text = "${item.category.displayName} · Descanso ${item.defaultRestSeconds}s"
+        binding.tvCategoryLabel.text = "${item.category.displayName} · Rest ${item.defaultRestSeconds}s"
 
         val context = holder.itemView.context
         val selColor = context.getColorFromAttr(R.attr.appBackgroundColor)

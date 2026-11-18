@@ -9,7 +9,7 @@ data class QuickTimer(
 ) : Serializable
 
 enum class TrainingMode(val displayName: String) : Serializable {
-    SERIES("Series"),
+    SERIES("Sets"),
     EMOM("EMOM")
 }
 

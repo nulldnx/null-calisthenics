@@ -45,7 +45,7 @@
                 android:id="@+id/tvTimerName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Descanso estándar"
+                android:text="Standard rest"
                 android:textColor="?attr/appTextPrimaryColor"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -55,7 +55,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="SELECCIONADO"
+                android:text="SELECTED"
                 android:textColor="?attr/appTextSecondaryColor"
                 android:textSize="10sp"
                 android:textStyle="bold"

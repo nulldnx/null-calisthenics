@@ -87,7 +87,7 @@ class MainActivity : AppCompatActivity() {
     // --- Standalone Timer State ---
     private lateinit var quickTimersAdapter: QuickTimersAdapter
     private var selectedQuickTimerId: Long? = null
-    private var selectedTimerName: String = "Descanso estándar"
+    private var selectedTimerName: String = "Standard rest"
     private var selectedTimerBaseSeconds: Int = 60
     private var standaloneTimerTotalSeconds = 60
     private var standaloneTimerRemainingSeconds = 60
@@ -236,14 +236,14 @@ class MainActivity : AppCompatActivity() {
                     standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
                     standaloneTimerTotalSeconds = selectedTimerBaseSeconds
                     updateStandaloneTimerDisplay(selectedTimerBaseSeconds)
-                    binding.btnTimerToggle.text = "Iniciar"
+                    binding.btnTimerToggle.text = "Start"
                     soundHaptic.playTimerAlarm()
-                    Toast.makeText(this, "¡Tiempo completado: $selectedTimerName!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Time completed: $selectedTimerName!", Toast.LENGTH_LONG).show()
                 }
             } else {
                 isStandaloneTimerRunning = false
                 updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
-                binding.btnTimerToggle.text = if (standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds) "Continuar" else "Iniciar"
+                binding.btnTimerToggle.text = if (standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds) "Resume" else "Start"
             }
         }
 
@@ -254,7 +254,7 @@ class MainActivity : AppCompatActivity() {
             isStopwatchRunning = true
             stopwatchElapsedTime = savedElapsed
             stopwatchStartTime = SystemClock.elapsedRealtime()
-            binding.btnStopwatchToggle.text = "Pausar"
+            binding.btnStopwatchToggle.text = "Pause"
             updateStopwatchDisplay(savedElapsed)
             stopwatchHandler.removeCallbacks(stopwatchRunnable)
             stopwatchHandler.post(stopwatchRunnable)
@@ -262,7 +262,7 @@ class MainActivity : AppCompatActivity() {
             isStopwatchRunning = false
             stopwatchElapsedTime = savedElapsed
             stopwatchStartTime = 0
-            binding.btnStopwatchToggle.text = if (savedElapsed > 0) "Continuar" else "Iniciar"
+            binding.btnStopwatchToggle.text = if (savedElapsed > 0) "Resume" else "Start"
             updateStopwatchDisplay(savedElapsed)
         }
 
@@ -288,7 +288,7 @@ class MainActivity : AppCompatActivity() {
             binding.layoutActiveWorkout.visibility = View.VISIBLE
 
             val item = routineItems[currentWorkoutIndex]
-            binding.tvActiveExerciseProgress.text = "Ejercicio ${currentWorkoutIndex + 1} de ${routineItems.size}"
+            binding.tvActiveExerciseProgress.text = "Exercise ${currentWorkoutIndex + 1} of ${routineItems.size}"
             binding.tvActiveExerciseName.text = item.exercise.name
             binding.tvActiveCategoryBadge.text = item.exercise.category.displayName.uppercase()
             binding.tvRepCount.text = "$currentRepInput"
@@ -299,7 +299,7 @@ class MainActivity : AppCompatActivity() {
                     setupSeriesState(fromRestore = true)
                 }
                 WorkoutPhase.SET_REST -> {
-                    binding.tvActiveSetInfo.text = "Serie $currentSetOrRound de ${item.targetSets} · Descanso"
+                    binding.tvActiveSetInfo.text = "Set $currentSetOrRound of ${item.targetSets} · Rest"
                     val remainingMillis = restTargetEndTime - SystemClock.elapsedRealtime()
                     if (remainingMillis > 500L) {
                         startSetRestCountdown(((remainingMillis + 999) / 1000).toInt())
@@ -320,15 +320,15 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 WorkoutPhase.EMOM_ACTIVE -> {
-                    binding.tvActiveSetInfo.text = "Ronda $currentSetOrRound de ${item.emomTotalRounds} · Intervalo ${item.emomIntervalSeconds}s"
-                    binding.tvEmomRoundHeader.text = "EMOM: RONDA $currentSetOrRound DE ${item.emomTotalRounds}"
+                    binding.tvActiveSetInfo.text = "Round $currentSetOrRound of ${item.emomTotalRounds} · Interval ${item.emomIntervalSeconds}s"
+                    binding.tvEmomRoundHeader.text = "EMOM: ROUND $currentSetOrRound OF ${item.emomTotalRounds}"
                     binding.stateSeriesActive.visibility = View.GONE
                     binding.stateSetRest.visibility = View.GONE
                     binding.stateTransitionRest.visibility = View.GONE
                     binding.stateEmomActive.visibility = View.VISIBLE
 
                     if (isEmomPaused) {
-                        binding.btnPauseEmom.text = "▶ Continuar EMOM"
+                        binding.btnPauseEmom.text = "▶ Resume EMOM"
                         val mins = emomSecondsLeft / 60
                         val secs = emomSecondsLeft % 60
                         binding.tvEmomCountdown.text = String.format("%02d:%02d", mins, secs)
@@ -398,7 +398,7 @@ class MainActivity : AppCompatActivity() {
 
     // --- UI Setup ---
     private fun setupUI() {
-        binding.btnThemeToggle.text = if (isDarkMode()) "Claro" else "Oscuro"
+        binding.btnThemeToggle.text = if (isDarkMode()) "Light" else "Dark"
 
         // Exercises Catalog RecyclerView
         binding.rvExercises.layoutManager = LinearLayoutManager(this)
@@ -411,13 +411,13 @@ class MainActivity : AppCompatActivity() {
             onEditRest = { exercise -> showEditRestDialog(exercise) },
             onDelete = { exercise ->
                 AlertDialog.Builder(this)
-                    .setTitle("Eliminar ejercicio")
-                    .setMessage("¿Deseas eliminar '${exercise.name}'?")
-                    .setPositiveButton("Eliminar") { _, _ ->
+                    .setTitle("Delete exercise")
+                    .setMessage("Do you want to delete '${exercise.name}'?")
+                    .setPositiveButton("Delete") { _, _ ->
                         dbHelper.deleteExercise(exercise.id)
                         loadExercises()
                     }
-                    .setNegativeButton("Cancelar", null)
+                    .setNegativeButton("Cancel", null)
                     .show()
             }
         )
@@ -445,16 +445,16 @@ class MainActivity : AppCompatActivity() {
             },
             onDelete = { timer ->
                 AlertDialog.Builder(this)
-                    .setTitle("Eliminar temporizador")
-                    .setMessage("¿Deseas eliminar '${timer.name}'?")
-                    .setPositiveButton("Eliminar") { _, _ ->
+                    .setTitle("Delete timer")
+                    .setMessage("Do you want to delete '${timer.name}'?")
+                    .setPositiveButton("Delete") { _, _ ->
                         dbHelper.deleteQuickTimer(timer.id)
                         if (selectedQuickTimerId == timer.id) {
                             selectedQuickTimerId = null
                         }
                         loadQuickTimers()
                     }
-                    .setNegativeButton("Cancelar", null)
+                    .setNegativeButton("Cancel", null)
                     .show()
             }
         )
@@ -532,10 +532,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnAbortWorkout.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Terminar Sesión")
-                .setMessage("¿Deseas finalizar y guardar los datos registrados hasta ahora?")
-                .setPositiveButton("Finalizar") { _, _ -> finishWorkout(aborted = true) }
-                .setNegativeButton("Continuar Entrenando", null)
+                .setTitle("End Session")
+                .setMessage("Do you want to end and save recorded data so far?")
+                .setPositiveButton("Finish") { _, _ -> finishWorkout(aborted = true) }
+                .setNegativeButton("Keep Training", null)
                 .show()
         }
 
@@ -669,7 +669,7 @@ class MainActivity : AppCompatActivity() {
     // --- Active Workout Engine ---
     private fun startWorkoutSession() {
         if (routineItems.isEmpty()) {
-            Toast.makeText(this, "Selecciona al menos 1 ejercicio", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Select at least 1 exercise", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -690,7 +690,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val item = routineItems[currentWorkoutIndex]
-        binding.tvActiveExerciseProgress.text = "Ejercicio ${currentWorkoutIndex + 1} de ${routineItems.size}"
+        binding.tvActiveExerciseProgress.text = "Exercise ${currentWorkoutIndex + 1} of ${routineItems.size}"
         binding.tvActiveExerciseName.text = item.exercise.name
         binding.tvActiveCategoryBadge.text = item.exercise.category.displayName.uppercase()
 
@@ -708,7 +708,7 @@ class MainActivity : AppCompatActivity() {
         currentPhase = WorkoutPhase.SERIES_ACTIVE
         val item = routineItems[currentWorkoutIndex]
 
-        binding.tvActiveSetInfo.text = "Serie $currentSetOrRound de ${item.targetSets} · Modo Series"
+        binding.tvActiveSetInfo.text = "Set $currentSetOrRound of ${item.targetSets} · Sets Mode"
         binding.tvRepCount.text = "$currentRepInput"
 
         binding.stateSeriesActive.visibility = View.VISIBLE
@@ -798,8 +798,8 @@ class MainActivity : AppCompatActivity() {
         val currentEx = routineItems[currentWorkoutIndex].exercise.name
         val nextEx = routineItems[currentWorkoutIndex + 1].exercise.name
 
-        binding.tvCompletedExerciseMsg.text = "¡${currentEx.uppercase()} COMPLETADO!"
-        binding.tvNextExerciseMsg.text = "Siguiente: $nextEx"
+        binding.tvCompletedExerciseMsg.text = "${currentEx.uppercase()} COMPLETED!"
+        binding.tvNextExerciseMsg.text = "Next: $nextEx"
 
         binding.stateSeriesActive.visibility = View.GONE
         binding.stateSetRest.visibility = View.GONE
@@ -847,8 +847,8 @@ class MainActivity : AppCompatActivity() {
         currentPhase = WorkoutPhase.EMOM_ACTIVE
         val item = routineItems[currentWorkoutIndex]
 
-        binding.tvActiveSetInfo.text = "Ronda $currentSetOrRound de ${item.emomTotalRounds} · Intervalo ${item.emomIntervalSeconds}s"
-        binding.tvEmomRoundHeader.text = "EMOM: RONDA $currentSetOrRound DE ${item.emomTotalRounds}"
+        binding.tvActiveSetInfo.text = "Round $currentSetOrRound de ${item.emomTotalRounds} · Interval ${item.emomIntervalSeconds}s"
+        binding.tvEmomRoundHeader.text = "EMOM: ROUND $currentSetOrRound OF ${item.emomTotalRounds}"
         binding.tvEmomRepCount.text = "$currentRepInput"
 
         binding.stateSeriesActive.visibility = View.GONE
@@ -865,7 +865,7 @@ class MainActivity : AppCompatActivity() {
     private fun startEmomRoundCountdown(durationSeconds: Int) {
         emomSecondsLeft = durationSeconds
         isEmomPaused = false
-        binding.btnPauseEmom.text = "⏸ Pausar EMOM"
+        binding.btnPauseEmom.text = "⏸ Pause EMOM"
         activeCountDownTargetEndTime = SystemClock.elapsedRealtime() + (durationSeconds * 1000L)
 
         val mins = emomSecondsLeft / 60
@@ -893,11 +893,11 @@ class MainActivity : AppCompatActivity() {
     private fun toggleEmomPause() {
         if (isEmomPaused) {
             isEmomPaused = false
-            binding.btnPauseEmom.text = "⏸ Pausar EMOM"
+            binding.btnPauseEmom.text = "⏸ Pause EMOM"
             startEmomRoundCountdown(emomSecondsLeft)
         } else {
             isEmomPaused = true
-            binding.btnPauseEmom.text = "▶ Continuar EMOM"
+            binding.btnPauseEmom.text = "▶ Resume EMOM"
             activeCountDownTimer?.cancel()
         }
     }
@@ -948,9 +948,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle(if (aborted) "Sesión Finalizada" else "¡Entrenamiento Completado! 💪")
-            .setMessage("Completaste $totalSets series/rondas y un total de $totalReps repeticiones.")
-            .setPositiveButton("Aceptar") { _, _ ->
+            .setTitle(if (aborted) "Workout Ended" else "Workout Completed! 💪")
+            .setMessage("You completed $totalSets sets/rounds and a total of $totalReps repetitions.")
+            .setPositiveButton("OK") { _, _ ->
                 binding.layoutActiveWorkout.visibility = View.GONE
                 binding.layoutRoutineBuilder.visibility = View.VISIBLE
             }
@@ -965,7 +965,7 @@ class MainActivity : AppCompatActivity() {
             isStopwatchRunning = false
             stopwatchElapsedTime += SystemClock.elapsedRealtime() - stopwatchStartTime
             stopwatchHandler.removeCallbacks(stopwatchRunnable)
-            binding.btnStopwatchToggle.text = "Continuar"
+            binding.btnStopwatchToggle.text = "Resume"
             soundHaptic.vibrateShort()
         } else {
             // Start or Resume
@@ -973,7 +973,7 @@ class MainActivity : AppCompatActivity() {
             stopwatchStartTime = SystemClock.elapsedRealtime()
             stopwatchHandler.removeCallbacks(stopwatchRunnable)
             stopwatchHandler.post(stopwatchRunnable)
-            binding.btnStopwatchToggle.text = "Pausar"
+            binding.btnStopwatchToggle.text = "Pause"
             soundHaptic.vibrateShort()
         }
     }
@@ -984,7 +984,7 @@ class MainActivity : AppCompatActivity() {
         stopwatchStartTime = 0
         stopwatchHandler.removeCallbacks(stopwatchRunnable)
         binding.tvStopwatchDisplay.text = "00:00.0"
-        binding.btnStopwatchToggle.text = "Iniciar"
+        binding.btnStopwatchToggle.text = "Start"
         soundHaptic.vibrateShort()
     }
 
@@ -1006,7 +1006,7 @@ class MainActivity : AppCompatActivity() {
 
         standaloneCountDownTimer?.cancel()
         isStandaloneTimerRunning = false
-        binding.btnTimerToggle.text = "Iniciar"
+        binding.btnTimerToggle.text = "Start"
 
         binding.tvTimerLabel.text = timer.name.uppercase()
         updateStandaloneTimerDisplay(timer.durationSeconds)
@@ -1023,7 +1023,7 @@ class MainActivity : AppCompatActivity() {
             startStandaloneCountDown(standaloneTimerRemainingSeconds * 1000L, fromRestore = false)
         } else {
             updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
-            binding.btnTimerToggle.text = if (standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds) "Continuar" else "Iniciar"
+            binding.btnTimerToggle.text = if (standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds) "Resume" else "Start"
         }
         soundHaptic.vibrateShort()
     }
@@ -1032,7 +1032,7 @@ class MainActivity : AppCompatActivity() {
         standaloneCountDownTimer?.cancel()
         standaloneTargetEndTime = SystemClock.elapsedRealtime() + durationMillis
         isStandaloneTimerRunning = true
-        binding.btnTimerToggle.text = "Pausar"
+        binding.btnTimerToggle.text = "Pause"
         if (!fromRestore) {
             soundHaptic.playGo()
         }
@@ -1048,7 +1048,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onFinish() {
                 isStandaloneTimerRunning = false
-                binding.btnTimerToggle.text = "Iniciar"
+                binding.btnTimerToggle.text = "Start"
                 soundHaptic.playTimerAlarm()
 
                 // Reset countdown and display to the SELECTED timer's configured time
@@ -1057,7 +1057,7 @@ class MainActivity : AppCompatActivity() {
                 updateStandaloneTimerDisplay(selectedTimerBaseSeconds)
                 binding.tvTimerLabel.text = selectedTimerName.uppercase()
 
-                Toast.makeText(this@MainActivity, "¡Tiempo completado: $selectedTimerName!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, "Time completed: $selectedTimerName!", Toast.LENGTH_LONG).show()
             }
         }.start()
     }
@@ -1067,7 +1067,7 @@ class MainActivity : AppCompatActivity() {
             // Pause
             isStandaloneTimerRunning = false
             standaloneCountDownTimer?.cancel()
-            binding.btnTimerToggle.text = "Continuar"
+            binding.btnTimerToggle.text = "Resume"
             soundHaptic.vibrateShort()
         } else {
             // Start or Resume
@@ -1085,7 +1085,7 @@ class MainActivity : AppCompatActivity() {
         standaloneTimerTotalSeconds = selectedTimerBaseSeconds
         standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
         updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
-        binding.btnTimerToggle.text = "Iniciar"
+        binding.btnTimerToggle.text = "Start"
         binding.tvTimerLabel.text = selectedTimerName.uppercase()
         soundHaptic.vibrateShort()
     }
@@ -1120,12 +1120,12 @@ class MainActivity : AppCompatActivity() {
             items = getFilteredDialogList(),
             selectedIds = selectedIds,
             onSelectionChanged = { count ->
-                dBinding.btnAddSelected.text = "Agregar ($count)"
+                dBinding.btnAddSelected.text = "Add ($count)"
             }
         )
         dBinding.rvSelectableExercises.layoutManager = LinearLayoutManager(this)
         dBinding.rvSelectableExercises.adapter = adapter
-        dBinding.btnAddSelected.text = "Agregar (${selectedIds.size})"
+        dBinding.btnAddSelected.text = "Add (${selectedIds.size})"
 
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
@@ -1223,7 +1223,7 @@ class MainActivity : AppCompatActivity() {
         dBinding.btnSaveExercise.setOnClickListener {
             val name = dBinding.etExerciseName.text.toString().trim()
             if (name.isEmpty()) {
-                Toast.makeText(this, "Escribe el nombre del ejercicio", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Enter exercise name", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val rest = dBinding.etDefaultRest.text.toString().toIntOrNull() ?: 90
@@ -1279,14 +1279,14 @@ class MainActivity : AppCompatActivity() {
         dBinding.btnSaveTimer.setOnClickListener {
             val name = dBinding.etTimerName.text.toString().trim()
             if (name.isEmpty()) {
-                Toast.makeText(this, "Indica un nombre para el temporizador", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Enter a name for the timer", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val mins = dBinding.etTimerMinutes.text.toString().toIntOrNull() ?: 0
             val secs = dBinding.etTimerSeconds.text.toString().toIntOrNull() ?: 0
             val totalSeconds = (mins * 60) + secs
             if (totalSeconds <= 0) {
-                Toast.makeText(this, "La duración debe ser mayor a 0", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Duration must be greater than 0", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -1294,7 +1294,7 @@ class MainActivity : AppCompatActivity() {
             loadQuickTimers()
             val newTimer = QuickTimer(newId, name, totalSeconds)
             selectQuickTimer(newTimer)
-            Toast.makeText(this, "Temporizador '$name' creado y seleccionado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Timer '$name' created and selected", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
 

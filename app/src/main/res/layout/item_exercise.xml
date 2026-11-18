@@ -38,7 +38,7 @@
             android:id="@+id/tvExerciseName"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Nombre Ejercicio"
+            android:text="Exercise Name"
             android:textColor="?attr/appTextPrimaryColor"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -59,7 +59,7 @@
                 android:paddingTop="2dp"
                 android:paddingEnd="8dp"
                 android:paddingBottom="2dp"
-                android:text="JALÓN"
+                android:text="PULL"
                 android:textColor="?attr/appBackgroundColor"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -69,7 +69,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Descanso: 90s"
+                android:text="Rest: 90s"
                 android:textColor="?attr/appTextSecondaryColor"
                 android:textSize="13sp" />
         </LinearLayout>

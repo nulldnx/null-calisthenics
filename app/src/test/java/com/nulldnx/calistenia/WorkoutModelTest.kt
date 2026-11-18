@@ -41,8 +41,8 @@ class WorkoutModelTest {
 
     @Test
     fun testQuickTimerFormatting() {
-        val timer1 = QuickTimer(id = 1, name = "Descanso corto", durationSeconds = 30)
-        val timer2 = QuickTimer(id = 2, name = "Pausa larga", durationSeconds = 180)
+        val timer1 = QuickTimer(id = 1, name = "Short rest", durationSeconds = 30)
+        val timer2 = QuickTimer(id = 2, name = "Long pause", durationSeconds = 180)
 
         val mins1 = timer1.durationSeconds / 60
         val secs1 = timer1.durationSeconds % 60
