@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Calistenia"
+rootProject.name = "Calisthenics"
 include(":app")
