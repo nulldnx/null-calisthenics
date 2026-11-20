@@ -9,7 +9,7 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
     companion object {
         private const val DATABASE_NAME = "calistenia.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
 
         // Table Exercises
         const val TABLE_EXERCISES = "exercises"
@@ -78,51 +78,15 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
                 db.execSQL("ALTER TABLE $TABLE_TIMERS ADD COLUMN $COL_TIMER_DELAY INTEGER NOT NULL DEFAULT 0")
             } catch (_: Exception) {}
         }
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("DELETE FROM $TABLE_EXERCISES")
+            } catch (_: Exception) {}
+        }
     }
 
     private fun seedDefaultData(db: SQLiteDatabase) {
-        // Seed Exercises
-        val defaults = listOf(
-            // Pull
-            Triple("Pull-ups (Overhand)", Category.JALON, 90),
-            Triple("Chin-ups (Underhand)", Category.JALON, 90),
-            Triple("Neutral grip pull-ups", Category.JALON, 90),
-            Triple("Australian / Inverted rows", Category.JALON, 60),
-            Triple("Muscle-up", Category.JALON, 120),
-
-            // Push
-            Triple("Parallel bar dips", Category.EMPUJE, 90),
-            Triple("Standard push-ups", Category.EMPUJE, 60),
-            Triple("Diamond push-ups", Category.EMPUJE, 60),
-            Triple("Decline push-ups", Category.EMPUJE, 60),
-            Triple("Pike push-ups", Category.EMPUJE, 75),
-            Triple("Handstand push-ups (HSPU)", Category.EMPUJE, 120),
-
-            // Legs
-            Triple("Bodyweight squats", Category.PIERNA, 60),
-            Triple("Bulgarian split squats", Category.PIERNA, 75),
-            Triple("Pistol squats", Category.PIERNA, 90),
-            Triple("Lunges", Category.PIERNA, 60),
-            Triple("Calf raises", Category.PIERNA, 45),
-
-            // Core
-            Triple("Hollow body hold", Category.CORE, 45),
-            Triple("Hanging leg raises", Category.CORE, 60),
-            Triple("Plank", Category.CORE, 45),
-            Triple("L-Sit on bars / floor", Category.CORE, 60),
-            Triple("Ab wheel rollout", Category.CORE, 60)
-        )
-
-        for (item in defaults) {
-            val cv = ContentValues().apply {
-                put(COL_NAME, item.first)
-                put(COL_CATEGORY, item.second.name)
-                put(COL_DEFAULT_REST, item.third)
-                put(COL_IS_FAVORITE, 0)
-                put(COL_IS_CUSTOM, 0)
-            }
-            db.insert(TABLE_EXERCISES, null, cv)
-        }
+        // Exercise catalog starts completely empty as requested by user.
 
         // Seed Quick Timers (including Dead hang with 5s preparation delay)
         val defaultTimers = listOf(
@@ -223,7 +187,7 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
     fun deleteExercise(exerciseId: Long): Boolean {
         val db = writableDatabase
-        return db.delete(TABLE_EXERCISES, "$COL_ID = ? AND $COL_IS_CUSTOM = 1", arrayOf(exerciseId.toString())) > 0
+        return db.delete(TABLE_EXERCISES, "$COL_ID = ?", arrayOf(exerciseId.toString())) > 0
     }
 
     // --- Quick Timers Operations ---
