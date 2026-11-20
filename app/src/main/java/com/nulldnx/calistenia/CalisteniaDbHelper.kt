@@ -9,7 +9,7 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
     companion object {
         private const val DATABASE_NAME = "calistenia.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
 
         // Table Exercises
         const val TABLE_EXERCISES = "exercises"
@@ -24,6 +24,7 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         const val TABLE_TIMERS = "quick_timers"
         const val COL_TIMER_NAME = "name"
         const val COL_TIMER_DURATION = "duration"
+        const val COL_TIMER_DELAY = "delay"
 
         // Table Workout Logs
         const val TABLE_LOGS = "workout_logs"
@@ -51,7 +52,8 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             CREATE TABLE $TABLE_TIMERS (
                 $COL_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COL_TIMER_NAME TEXT NOT NULL,
-                $COL_TIMER_DURATION INTEGER NOT NULL
+                $COL_TIMER_DURATION INTEGER NOT NULL,
+                $COL_TIMER_DELAY INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
 
@@ -70,7 +72,13 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         seedDefaultData(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE $TABLE_TIMERS ADD COLUMN $COL_TIMER_DELAY INTEGER NOT NULL DEFAULT 0")
+            } catch (_: Exception) {}
+        }
+    }
 
     private fun seedDefaultData(db: SQLiteDatabase) {
         // Seed Exercises
@@ -116,18 +124,20 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             db.insert(TABLE_EXERCISES, null, cv)
         }
 
-        // Seed Quick Timers
+        // Seed Quick Timers (including Dead hang with 5s preparation delay)
         val defaultTimers = listOf(
-            "Short rest" to 30,
-            "Standard rest" to 60,
-            "Strength rest" to 90,
-            "Recovery" to 120,
-            "Long rest" to 180
+            Triple("Dead hang", 20, 5),
+            Triple("Short rest", 30, 0),
+            Triple("Standard rest", 60, 0),
+            Triple("Strength rest", 90, 0),
+            Triple("Recovery", 120, 0),
+            Triple("Long rest", 180, 0)
         )
         for (timer in defaultTimers) {
             val cv = ContentValues().apply {
                 put(COL_TIMER_NAME, timer.first)
                 put(COL_TIMER_DURATION, timer.second)
+                put(COL_TIMER_DELAY, timer.third)
             }
             db.insert(TABLE_TIMERS, null, cv)
         }
@@ -224,11 +234,14 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         val cursor = db.rawQuery("SELECT * FROM $TABLE_TIMERS ORDER BY $COL_TIMER_DURATION ASC", null)
         cursor.use {
             while (it.moveToNext()) {
+                val delayIndex = it.getColumnIndex(COL_TIMER_DELAY)
+                val delayVal = if (delayIndex >= 0) it.getInt(delayIndex) else 0
                 list.add(
                     QuickTimer(
                         id = it.getLong(it.getColumnIndexOrThrow(COL_ID)),
                         name = it.getString(it.getColumnIndexOrThrow(COL_TIMER_NAME)),
-                        durationSeconds = it.getInt(it.getColumnIndexOrThrow(COL_TIMER_DURATION))
+                        durationSeconds = it.getInt(it.getColumnIndexOrThrow(COL_TIMER_DURATION)),
+                        delaySeconds = delayVal
                     )
                 )
             }
@@ -236,11 +249,12 @@ class CalisteniaDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         return list
     }
 
-    fun addQuickTimer(name: String, durationSeconds: Int): Long {
+    fun addQuickTimer(name: String, durationSeconds: Int, delaySeconds: Int = 0): Long {
         val db = writableDatabase
         val cv = ContentValues().apply {
             put(COL_TIMER_NAME, name.trim())
             put(COL_TIMER_DURATION, durationSeconds)
+            put(COL_TIMER_DELAY, delaySeconds)
         }
         return db.insert(TABLE_TIMERS, null, cv)
     }

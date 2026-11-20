@@ -236,72 +236,344 @@
                         android:orientation="vertical"
                         android:visibility="visible">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="REPETITIONS"
-                            android:textColor="?attr/appTextSecondaryColor"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <!-- Big Counter Controls -->
+                        <!-- Mode A: Single Rep Counter (Normal Sets) -->
                         <LinearLayout
+                            android:id="@+id/layoutSingleRepCounter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
                             android:gravity="center"
-                            android:orientation="horizontal">
+                            android:orientation="vertical">
 
                             <TextView
-                                android:id="@+id/btnRepMinus"
-                                android:layout_width="64dp"
-                                android:layout_height="64dp"
-                                android:background="@drawable/bg_chip"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:text="-"
-                                android:textColor="?attr/appTextPrimaryColor"
-                                android:textSize="28sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvRepCount"
-                                android:layout_width="140dp"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:gravity="center"
-                                android:text="10"
-                                android:textColor="?attr/appTextPrimaryColor"
-                                android:textSize="64sp"
+                                android:text="REPETITIONS"
+                                android:textColor="?attr/appTextSecondaryColor"
+                                android:textSize="15sp"
                                 android:textStyle="bold" />
 
-                            <TextView
-                                android:id="@+id/btnRepPlus"
-                                android:layout_width="64dp"
-                                android:layout_height="64dp"
-                                android:background="@drawable/bg_chip"
-                                android:clickable="true"
-                                android:focusable="true"
+                            <!-- Big Counter Controls -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
                                 android:gravity="center"
-                                android:text="+"
-                                android:textColor="?attr/appTextPrimaryColor"
-                                android:textSize="28sp"
-                                android:textStyle="bold" />
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/btnRepMinus"
+                                    android:layout_width="64dp"
+                                    android:layout_height="64dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="-"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="28sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvRepCount"
+                                    android:layout_width="140dp"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center"
+                                    android:text="10"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="64sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnRepPlus"
+                                    android:layout_width="64dp"
+                                    android:layout_height="64dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="+"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="28sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:text="Tip: Press 'Volume +' button to add reps"
+                                android:textColor="?attr/appTextSecondaryColor"
+                                android:textSize="12sp" />
                         </LinearLayout>
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <!-- Mode B: Multi-SubSet Counter (Biseries, Triseries, Cuatriseries) -->
+                        <LinearLayout
+                            android:id="@+id/layoutMultiSubSetCounter"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:text="Tip: Press 'Volume +' button to add reps"
-                            android:textColor="?attr/appTextSecondaryColor"
-                            android:textSize="12sp" />
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/tvMultiSubSetHeader"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="BISERIE (2 SUB-SERIES)"
+                                android:textColor="?attr/appTextSecondaryColor"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <!-- Active Sub-Set 1 -->
+                            <LinearLayout
+                                android:id="@+id/cardActiveSub1"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:background="@drawable/bg_card"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:padding="10dp">
+
+                                <TextView
+                                    android:id="@+id/tvActiveLabelSub1"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="1ª Sub-serie"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActiveMinusSub1"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="-"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvActiveRepsSub1"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center"
+                                    android:text="10"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="20sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActivePlusSub1"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="+"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <!-- Active Sub-Set 2 -->
+                            <LinearLayout
+                                android:id="@+id/cardActiveSub2"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/bg_card"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:padding="10dp">
+
+                                <TextView
+                                    android:id="@+id/tvActiveLabelSub2"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="2ª Sub-serie"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActiveMinusSub2"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="-"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvActiveRepsSub2"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center"
+                                    android:text="8"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="20sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActivePlusSub2"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="+"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <!-- Active Sub-Set 3 -->
+                            <LinearLayout
+                                android:id="@+id/cardActiveSub3"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/bg_card"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:padding="10dp"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvActiveLabelSub3"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="3ª Sub-serie"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActiveMinusSub3"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="-"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvActiveRepsSub3"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center"
+                                    android:text="6"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="20sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActivePlusSub3"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="+"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <!-- Active Sub-Set 4 -->
+                            <LinearLayout
+                                android:id="@+id/cardActiveSub4"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/bg_card"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:padding="10dp"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvActiveLabelSub4"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="4ª Sub-serie"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActiveMinusSub4"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="-"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvActiveRepsSub4"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center"
+                                    android:text="4"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="20sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/btnActivePlusSub4"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_chip"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center"
+                                    android:text="+"
+                                    android:textColor="?attr/appTextPrimaryColor"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvTotalSubSetReps"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:text="Total set: 18 reps"
+                                android:textColor="?attr/appTextPrimaryColor"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/btnCompleteSet"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="24dp"
+                            android:layout_marginTop="20dp"
                             android:background="@drawable/bg_chip_selected"
                             android:clickable="true"
                             android:focusable="true"
@@ -1013,6 +1285,148 @@
                             android:text="+5m"
                             android:textColor="?attr/appTextPrimaryColor"
                             android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Preparation Delay Active Notice Banner -->
+                    <LinearLayout
+                        android:id="@+id/layoutPrepNotice"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_card_highlight"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="10dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvPrepNoticeText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="⏳ PREPARATION · GET READY!"
+                            android:textColor="?attr/appTextPrimaryColor"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnSkipDelay"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_chip_selected"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:minHeight="34dp"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="6dp"
+                            android:text="⏩ Start Now (Skip Delay)"
+                            android:textColor="?attr/appBackgroundColor"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Preparation Delay Selector -->
+                    <LinearLayout
+                        android:id="@+id/layoutTimerDelaySelector"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:text="Prep Delay:"
+                            android:textColor="?attr/appTextSecondaryColor"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnDelayChip0"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_chip_selected"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="7dp"
+                            android:text="Off"
+                            android:textColor="?attr/appBackgroundColor"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnDelayChip3"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="7dp"
+                            android:text="3s"
+                            android:textColor="?attr/appTextPrimaryColor"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnDelayChip5"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="7dp"
+                            android:text="5s"
+                            android:textColor="?attr/appTextPrimaryColor"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnDelayChip10"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="7dp"
+                            android:text="10s"
+                            android:textColor="?attr/appTextPrimaryColor"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnDelayChip15"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="7dp"
+                            android:text="15s"
+                            android:textColor="?attr/appTextPrimaryColor"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 

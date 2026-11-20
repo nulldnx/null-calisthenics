@@ -31,7 +31,12 @@ class QuickTimersAdapter(
 
         val mins = item.durationSeconds / 60
         val secs = item.durationSeconds % 60
-        binding.tvTimerDuration.text = String.format("%02d:%02d", mins, secs)
+        val baseDuration = String.format("%02d:%02d", mins, secs)
+        binding.tvTimerDuration.text = if (item.delaySeconds > 0) {
+            "$baseDuration (+${item.delaySeconds}s)"
+        } else {
+            baseDuration
+        }
 
         if (isSelected) {
             binding.cardQuickTimer.background = ContextCompat.getDrawable(context, R.drawable.bg_card_highlight)

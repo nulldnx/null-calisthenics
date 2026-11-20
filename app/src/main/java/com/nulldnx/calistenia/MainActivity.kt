@@ -95,6 +95,16 @@ class MainActivity : AppCompatActivity() {
     private var standaloneCountDownTimer: CountDownTimer? = null
     private var standaloneTargetEndTime: Long = 0
 
+    // Delay / Preparation State
+    private var standaloneDelaySeconds: Int = 0
+    private var isDelayActive: Boolean = false
+    private var delayRemainingSeconds: Int = 0
+    private var delayTargetEndTime: Long = 0
+    private var delayCountDownTimer: CountDownTimer? = null
+
+    // Multi-SubSet Reps State (for Biseries, Triseries, Cuatriseries in active workout)
+    private var activeSubSetReps: ArrayList<Int> = arrayListOf(10)
+
     companion object {
         private const val PREFS_NAME = "calistenia_prefs"
         private const val KEY_THEME = "pref_theme"
@@ -107,6 +117,12 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_TIMER_REMAINING_SECS = "key_timer_remaining_secs"
         private const val KEY_TIMER_IS_RUNNING = "key_timer_is_running"
         private const val KEY_TIMER_TARGET_END_TIME = "key_timer_target_end_time"
+
+        private const val KEY_DELAY_SECONDS = "key_delay_seconds"
+        private const val KEY_IS_DELAY_ACTIVE = "key_is_delay_active"
+        private const val KEY_DELAY_REMAINING_SECS = "key_delay_remaining_secs"
+        private const val KEY_DELAY_TARGET_END_TIME = "key_delay_target_end_time"
+        private const val KEY_ACTIVE_SUBSET_REPS = "key_active_subset_reps"
 
         private const val KEY_STOPWATCH_RUNNING = "key_stopwatch_running"
         private const val KEY_STOPWATCH_ELAPSED = "key_stopwatch_elapsed"
@@ -167,6 +183,14 @@ class MainActivity : AppCompatActivity() {
             outState.putLong(KEY_TIMER_TARGET_END_TIME, standaloneTargetEndTime)
         }
 
+        // --- Delay State ---
+        outState.putInt(KEY_DELAY_SECONDS, standaloneDelaySeconds)
+        outState.putBoolean(KEY_IS_DELAY_ACTIVE, isDelayActive)
+        outState.putInt(KEY_DELAY_REMAINING_SECS, delayRemainingSeconds)
+        if (isDelayActive) {
+            outState.putLong(KEY_DELAY_TARGET_END_TIME, delayTargetEndTime)
+        }
+
         // --- Stopwatch State ---
         outState.putBoolean(KEY_STOPWATCH_RUNNING, isStopwatchRunning)
         val totalElapsed = if (isStopwatchRunning) {
@@ -187,6 +211,7 @@ class MainActivity : AppCompatActivity() {
         outState.putLong(KEY_ACTIVE_COUNTDOWN_TARGET_END_TIME, activeCountDownTargetEndTime)
         outState.putInt(KEY_EMOM_SECONDS_LEFT, emomSecondsLeft)
         outState.putBoolean(KEY_EMOM_PAUSED, isEmomPaused)
+        outState.putIntegerArrayList(KEY_ACTIVE_SUBSET_REPS, activeSubSetReps)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -221,9 +246,24 @@ class MainActivity : AppCompatActivity() {
             selectedTimerBaseSeconds = savedInstanceState.getInt(KEY_SELECTED_TIMER_BASE_SECS, selectedTimerBaseSeconds)
             val wasTimerRunning = savedInstanceState.getBoolean(KEY_TIMER_IS_RUNNING, false)
 
+            standaloneDelaySeconds = savedInstanceState.getInt(KEY_DELAY_SECONDS, 0)
+            updateDelayChipsUI()
+
             binding.tvTimerLabel.text = selectedTimerName.uppercase()
 
-            if (wasTimerRunning) {
+            val wasDelayActive = savedInstanceState.getBoolean(KEY_IS_DELAY_ACTIVE, false)
+            if (wasDelayActive) {
+                val delayTarget = savedInstanceState.getLong(KEY_DELAY_TARGET_END_TIME, 0L)
+                val remainingMillis = delayTarget - SystemClock.elapsedRealtime()
+                if (remainingMillis > 500L) {
+                    startDelayCountdown(((remainingMillis + 999) / 1000).toInt(), fromRestore = true)
+                } else {
+                    isDelayActive = false
+                    binding.layoutPrepNotice.visibility = View.GONE
+                    soundHaptic.playGo()
+                    startStandaloneCountDown(standaloneTimerTotalSeconds * 1000L, fromRestore = false)
+                }
+            } else if (wasTimerRunning) {
                 val targetEndTime = savedInstanceState.getLong(KEY_TIMER_TARGET_END_TIME, 0L)
                 val remainingMillis = targetEndTime - SystemClock.elapsedRealtime()
                 if (remainingMillis > 500L) {
@@ -272,6 +312,15 @@ class MainActivity : AppCompatActivity() {
             currentWorkoutIndex = savedInstanceState.getInt(KEY_WORKOUT_INDEX, 0).coerceIn(0, routineItems.size - 1)
             currentSetOrRound = savedInstanceState.getInt(KEY_SET_OR_ROUND, 1)
             currentRepInput = savedInstanceState.getInt(KEY_REP_INPUT, 10)
+
+            val savedSubReps = savedInstanceState.getIntegerArrayList(KEY_ACTIVE_SUBSET_REPS)
+            if (savedSubReps != null) {
+                activeSubSetReps = ArrayList(savedSubReps)
+            } else {
+                val item = routineItems[currentWorkoutIndex]
+                activeSubSetReps = ArrayList(item.targetRepsPerSubSet)
+            }
+
             val phaseName = savedInstanceState.getString(KEY_PHASE, WorkoutPhase.SERIES_ACTIVE.name)
             currentPhase = try {
                 WorkoutPhase.valueOf(phaseName ?: WorkoutPhase.SERIES_ACTIVE.name)
@@ -349,6 +398,7 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         activeCountDownTimer?.cancel()
         standaloneCountDownTimer?.cancel()
+        delayCountDownTimer?.cancel()
         stopwatchHandler.removeCallbacks(stopwatchRunnable)
         soundHaptic.release()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -357,17 +407,26 @@ class MainActivity : AppCompatActivity() {
     // Volume Key Interception for hands-free rep counting during series
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (isWorkoutActive && currentPhase == WorkoutPhase.SERIES_ACTIVE) {
+            val item = routineItems.getOrNull(currentWorkoutIndex)
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-                currentRepInput++
-                binding.tvRepCount.text = "$currentRepInput"
+                if (item == null || item.setType == SetType.NORMAL) {
+                    currentRepInput++
+                    binding.tvRepCount.text = "$currentRepInput"
+                } else {
+                    adjustActiveSubRep(0, 1)
+                }
                 soundHaptic.vibrateShort()
                 return true
             } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-                if (currentRepInput > 0) {
-                    currentRepInput--
-                    binding.tvRepCount.text = "$currentRepInput"
-                    soundHaptic.vibrateShort()
+                if (item == null || item.setType == SetType.NORMAL) {
+                    if (currentRepInput > 0) {
+                        currentRepInput--
+                        binding.tvRepCount.text = "$currentRepInput"
+                    }
+                } else {
+                    adjustActiveSubRep(0, -1)
                 }
+                soundHaptic.vibrateShort()
                 return true
             }
         }
@@ -459,6 +518,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
         binding.rvQuickTimers.adapter = quickTimersAdapter
+        updateDelayChipsUI()
     }
 
     // --- Listeners Setup ---
@@ -507,6 +567,19 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnCompleteSet.setOnClickListener { onCompleteSetClicked() }
 
+        // Multi-subset adjusters
+        binding.btnActiveMinusSub1.setOnClickListener { adjustActiveSubRep(0, -1) }
+        binding.btnActivePlusSub1.setOnClickListener { adjustActiveSubRep(0, 1) }
+
+        binding.btnActiveMinusSub2.setOnClickListener { adjustActiveSubRep(1, -1) }
+        binding.btnActivePlusSub2.setOnClickListener { adjustActiveSubRep(1, 1) }
+
+        binding.btnActiveMinusSub3.setOnClickListener { adjustActiveSubRep(2, -1) }
+        binding.btnActivePlusSub3.setOnClickListener { adjustActiveSubRep(2, 1) }
+
+        binding.btnActiveMinusSub4.setOnClickListener { adjustActiveSubRep(3, -1) }
+        binding.btnActivePlusSub4.setOnClickListener { adjustActiveSubRep(3, 1) }
+
         binding.btnRestMinus15.setOnClickListener { adjustRestTimer(-15) }
         binding.btnRestPlus15.setOnClickListener { adjustRestTimer(15) }
         binding.btnSkipRest.setOnClickListener { skipRestTimer() }
@@ -545,6 +618,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnTimerToggle.setOnClickListener { toggleStandaloneTimer() }
         binding.btnTimerReset.setOnClickListener { resetStandaloneTimer() }
+
+        // Delay Chips and Skip Delay
+        binding.btnDelayChip0.setOnClickListener { setStandaloneDelay(0) }
+        binding.btnDelayChip3.setOnClickListener { setStandaloneDelay(3) }
+        binding.btnDelayChip5.setOnClickListener { setStandaloneDelay(5) }
+        binding.btnDelayChip10.setOnClickListener { setStandaloneDelay(10) }
+        binding.btnDelayChip15.setOnClickListener { setStandaloneDelay(15) }
+        binding.btnSkipDelay.setOnClickListener { skipDelay() }
 
         binding.btnQuickAdd30s.setOnClickListener { addSecondsToStandaloneTimer(30) }
         binding.btnQuickAdd1m.setOnClickListener { addSecondsToStandaloneTimer(60) }
@@ -695,7 +776,8 @@ class MainActivity : AppCompatActivity() {
         binding.tvActiveCategoryBadge.text = item.exercise.category.displayName.uppercase()
 
         currentSetOrRound = 1
-        currentRepInput = 10
+        currentRepInput = item.targetRepsPerSubSet.firstOrNull() ?: 10
+        activeSubSetReps = ArrayList(item.targetRepsPerSubSet)
 
         if (item.mode == TrainingMode.SERIES) {
             setupSeriesState()
@@ -708,8 +790,54 @@ class MainActivity : AppCompatActivity() {
         currentPhase = WorkoutPhase.SERIES_ACTIVE
         val item = routineItems[currentWorkoutIndex]
 
-        binding.tvActiveSetInfo.text = "Set $currentSetOrRound of ${item.targetSets} · Sets Mode"
-        binding.tvRepCount.text = "$currentRepInput"
+        val setTypeText = if (item.setType == SetType.NORMAL) "Sets Mode" else item.setType.displayName
+        binding.tvActiveSetInfo.text = "Set $currentSetOrRound of ${item.targetSets} · $setTypeText"
+
+        if (item.setType == SetType.NORMAL) {
+            binding.layoutSingleRepCounter.visibility = View.VISIBLE
+            binding.layoutMultiSubSetCounter.visibility = View.GONE
+            binding.tvRepCount.text = "$currentRepInput"
+            binding.btnCompleteSet.text = "✓ COMPLETE SET (Rest)"
+        } else {
+            binding.layoutSingleRepCounter.visibility = View.GONE
+            binding.layoutMultiSubSetCounter.visibility = View.VISIBLE
+
+            binding.tvMultiSubSetHeader.text = "${item.setType.displayName.uppercase()} (SET $currentSetOrRound OF ${item.targetSets})"
+            binding.btnCompleteSet.text = "✓ COMPLETE ${item.setType.displayName.uppercase()} (Rest)"
+
+            val count = item.setType.subSetsCount
+            while (activeSubSetReps.size < count) {
+                val lastRep = activeSubSetReps.lastOrNull() ?: 10
+                activeSubSetReps.add((lastRep - 2).coerceAtLeast(1))
+            }
+
+            // Sub 1
+            binding.tvActiveLabelSub1.text = "1ª Sub-serie:"
+            binding.tvActiveRepsSub1.text = "${activeSubSetReps.getOrElse(0) { 10 }}"
+
+            // Sub 2
+            binding.cardActiveSub2.visibility = if (count >= 2) View.VISIBLE else View.GONE
+            if (count >= 2) {
+                binding.tvActiveLabelSub2.text = "2ª Sub-serie:"
+                binding.tvActiveRepsSub2.text = "${activeSubSetReps.getOrElse(1) { 8 }}"
+            }
+
+            // Sub 3
+            binding.cardActiveSub3.visibility = if (count >= 3) View.VISIBLE else View.GONE
+            if (count >= 3) {
+                binding.tvActiveLabelSub3.text = "3ª Sub-serie:"
+                binding.tvActiveRepsSub3.text = "${activeSubSetReps.getOrElse(2) { 6 }}"
+            }
+
+            // Sub 4
+            binding.cardActiveSub4.visibility = if (count >= 4) View.VISIBLE else View.GONE
+            if (count >= 4) {
+                binding.tvActiveLabelSub4.text = "4ª Sub-serie:"
+                binding.tvActiveRepsSub4.text = "${activeSubSetReps.getOrElse(3) { 4 }}"
+            }
+
+            updateTotalSubSetRepsDisplay()
+        }
 
         binding.stateSeriesActive.visibility = View.VISIBLE
         binding.stateSetRest.visibility = View.GONE
@@ -721,9 +849,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateTotalSubSetRepsDisplay() {
+        val item = routineItems.getOrNull(currentWorkoutIndex) ?: return
+        val total = activeSubSetReps.take(item.setType.subSetsCount).sum()
+        binding.tvTotalSubSetReps.text = "Total set: $total reps"
+    }
+
+    private fun adjustActiveSubRep(index: Int, delta: Int) {
+        val item = routineItems.getOrNull(currentWorkoutIndex) ?: return
+        if (index >= item.setType.subSetsCount) return
+        while (activeSubSetReps.size <= index) {
+            activeSubSetReps.add(10)
+        }
+        val current = activeSubSetReps[index]
+        val nextVal = (current + delta).coerceIn(1, 99)
+        activeSubSetReps[index] = nextVal
+        when (index) {
+            0 -> binding.tvActiveRepsSub1.text = "$nextVal"
+            1 -> binding.tvActiveRepsSub2.text = "$nextVal"
+            2 -> binding.tvActiveRepsSub3.text = "$nextVal"
+            3 -> binding.tvActiveRepsSub4.text = "$nextVal"
+        }
+        updateTotalSubSetRepsDisplay()
+        soundHaptic.vibrateShort()
+    }
+
     private fun onCompleteSetClicked() {
         val item = routineItems[currentWorkoutIndex]
-        item.completedReps.add(currentRepInput)
+        if (item.setType == SetType.NORMAL) {
+            item.completedReps.add(currentRepInput)
+            item.completedSubSets.add(arrayListOf(currentRepInput))
+        } else {
+            val subReps = ArrayList(activeSubSetReps.take(item.setType.subSetsCount))
+            item.completedReps.add(subReps.sum())
+            item.completedSubSets.add(subReps)
+        }
         soundHaptic.playTick()
 
         if (currentSetOrRound < item.targetSets) {
@@ -997,6 +1157,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     // --- Reloj Tab: Standalone Timer Engine ---
+    private fun updateDelayChipsUI() {
+        val selectedBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
+        val unselectedBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        val selectedColor = getColorFromAttr(R.attr.appBackgroundColor)
+        val unselectedColor = getColorFromAttr(R.attr.appTextPrimaryColor)
+
+        binding.btnDelayChip0.background = if (standaloneDelaySeconds == 0) selectedBg else unselectedBg
+        binding.btnDelayChip0.setTextColor(if (standaloneDelaySeconds == 0) selectedColor else unselectedColor)
+
+        binding.btnDelayChip3.background = if (standaloneDelaySeconds == 3) selectedBg else unselectedBg
+        binding.btnDelayChip3.setTextColor(if (standaloneDelaySeconds == 3) selectedColor else unselectedColor)
+
+        binding.btnDelayChip5.background = if (standaloneDelaySeconds == 5) selectedBg else unselectedBg
+        binding.btnDelayChip5.setTextColor(if (standaloneDelaySeconds == 5) selectedColor else unselectedColor)
+
+        binding.btnDelayChip10.background = if (standaloneDelaySeconds == 10) selectedBg else unselectedBg
+        binding.btnDelayChip10.setTextColor(if (standaloneDelaySeconds == 10) selectedColor else unselectedColor)
+
+        binding.btnDelayChip15.background = if (standaloneDelaySeconds == 15) selectedBg else unselectedBg
+        binding.btnDelayChip15.setTextColor(if (standaloneDelaySeconds == 15) selectedColor else unselectedColor)
+    }
+
+    private fun setStandaloneDelay(delaySecs: Int) {
+        if (isDelayActive) {
+            cancelDelay()
+        }
+        standaloneDelaySeconds = delaySecs
+        updateDelayChipsUI()
+        soundHaptic.vibrateShort()
+    }
+
     private fun selectQuickTimer(timer: QuickTimer) {
         selectedQuickTimerId = timer.id
         selectedTimerName = timer.name
@@ -1004,6 +1195,9 @@ class MainActivity : AppCompatActivity() {
         standaloneTimerTotalSeconds = timer.durationSeconds
         standaloneTimerRemainingSeconds = timer.durationSeconds
 
+        if (isDelayActive) {
+            cancelDelay()
+        }
         standaloneCountDownTimer?.cancel()
         isStandaloneTimerRunning = false
         binding.btnTimerToggle.text = "Start"
@@ -1011,12 +1205,18 @@ class MainActivity : AppCompatActivity() {
         binding.tvTimerLabel.text = timer.name.uppercase()
         updateStandaloneTimerDisplay(timer.durationSeconds)
 
+        standaloneDelaySeconds = timer.delaySeconds
+        updateDelayChipsUI()
+
         quickTimersAdapter.setSelectedId(timer.id)
         prefs.edit().putLong(KEY_SELECTED_TIMER_ID, timer.id).apply()
         soundHaptic.vibrateShort()
     }
 
     private fun addSecondsToStandaloneTimer(secsToAdd: Int) {
+        if (isDelayActive) {
+            cancelDelay()
+        }
         standaloneTimerTotalSeconds += secsToAdd
         standaloneTimerRemainingSeconds += secsToAdd
         if (isStandaloneTimerRunning) {
@@ -1028,7 +1228,65 @@ class MainActivity : AppCompatActivity() {
         soundHaptic.vibrateShort()
     }
 
+    private fun startDelayCountdown(seconds: Int, fromRestore: Boolean = false) {
+        isDelayActive = true
+        delayRemainingSeconds = seconds
+        delayTargetEndTime = SystemClock.elapsedRealtime() + (seconds * 1000L)
+
+        binding.layoutPrepNotice.visibility = View.VISIBLE
+        binding.tvPrepNoticeText.text = "⏳ PREPARATION · GET READY! (${seconds}s)"
+        binding.tvTimerLabel.text = "⏳ GET READY..."
+        binding.btnTimerToggle.text = "Cancel"
+        updateStandaloneTimerDisplay(delayRemainingSeconds)
+
+        if (!fromRestore) {
+            soundHaptic.playTick()
+        }
+
+        delayCountDownTimer?.cancel()
+        delayCountDownTimer = object : CountDownTimer(seconds * 1000L, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                delayRemainingSeconds = ((millisUntilFinished + 999) / 1000).toInt()
+                updateStandaloneTimerDisplay(delayRemainingSeconds)
+                binding.tvPrepNoticeText.text = "⏳ PREPARATION · GET READY! (${delayRemainingSeconds}s)"
+                if (delayRemainingSeconds in 1..3) {
+                    soundHaptic.playTick()
+                }
+            }
+
+            override fun onFinish() {
+                isDelayActive = false
+                binding.layoutPrepNotice.visibility = View.GONE
+                soundHaptic.playGo()
+                startStandaloneCountDown(standaloneTimerTotalSeconds * 1000L, fromRestore = false)
+            }
+        }.start()
+    }
+
+    private fun cancelDelay() {
+        isDelayActive = false
+        delayCountDownTimer?.cancel()
+        binding.layoutPrepNotice.visibility = View.GONE
+        binding.tvTimerLabel.text = selectedTimerName.uppercase()
+        updateStandaloneTimerDisplay(standaloneTimerRemainingSeconds)
+        binding.btnTimerToggle.text = "Start"
+        soundHaptic.vibrateShort()
+    }
+
+    private fun skipDelay() {
+        isDelayActive = false
+        delayCountDownTimer?.cancel()
+        binding.layoutPrepNotice.visibility = View.GONE
+        soundHaptic.playGo()
+        startStandaloneCountDown(standaloneTimerTotalSeconds * 1000L, fromRestore = false)
+    }
+
     private fun startStandaloneCountDown(durationMillis: Long, fromRestore: Boolean = false) {
+        delayCountDownTimer?.cancel()
+        isDelayActive = false
+        binding.layoutPrepNotice.visibility = View.GONE
+        binding.tvTimerLabel.text = selectedTimerName.uppercase()
+
         standaloneCountDownTimer?.cancel()
         standaloneTargetEndTime = SystemClock.elapsedRealtime() + durationMillis
         isStandaloneTimerRunning = true
@@ -1063,6 +1321,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleStandaloneTimer(forceStart: Boolean = false) {
+        if (isDelayActive) {
+            cancelDelay()
+            return
+        }
+
         if (isStandaloneTimerRunning && !forceStart) {
             // Pause
             isStandaloneTimerRunning = false
@@ -1075,11 +1338,20 @@ class MainActivity : AppCompatActivity() {
                 standaloneTimerRemainingSeconds = selectedTimerBaseSeconds
                 standaloneTimerTotalSeconds = selectedTimerBaseSeconds
             }
-            startStandaloneCountDown(standaloneTimerRemainingSeconds * 1000L, fromRestore = false)
+
+            val isResuming = standaloneTimerRemainingSeconds < standaloneTimerTotalSeconds
+            if (!isResuming && standaloneDelaySeconds > 0) {
+                startDelayCountdown(standaloneDelaySeconds, fromRestore = false)
+            } else {
+                startStandaloneCountDown(standaloneTimerRemainingSeconds * 1000L, fromRestore = false)
+            }
         }
     }
 
     private fun resetStandaloneTimer() {
+        if (isDelayActive) {
+            cancelDelay()
+        }
         isStandaloneTimerRunning = false
         standaloneCountDownTimer?.cancel()
         standaloneTimerTotalSeconds = selectedTimerBaseSeconds
@@ -1275,6 +1547,42 @@ class MainActivity : AppCompatActivity() {
             WindowManager.LayoutParams.WRAP_CONTENT
         )
 
+        val selBg = ContextCompat.getDrawable(this, R.drawable.bg_chip_selected)
+        val unselBg = ContextCompat.getDrawable(this, R.drawable.bg_chip)
+        val selColor = getColorFromAttr(R.attr.appBackgroundColor)
+        val unselColor = getColorFromAttr(R.attr.appTextPrimaryColor)
+
+        fun updateDialogDelayChips(selectedDelay: Int) {
+            dBinding.btnDelay0.background = if (selectedDelay == 0) selBg else unselBg
+            dBinding.btnDelay0.setTextColor(if (selectedDelay == 0) selColor else unselColor)
+
+            dBinding.btnDelay3.background = if (selectedDelay == 3) selBg else unselBg
+            dBinding.btnDelay3.setTextColor(if (selectedDelay == 3) selColor else unselColor)
+
+            dBinding.btnDelay5.background = if (selectedDelay == 5) selBg else unselBg
+            dBinding.btnDelay5.setTextColor(if (selectedDelay == 5) selColor else unselColor)
+
+            dBinding.btnDelay10.background = if (selectedDelay == 10) selBg else unselBg
+            dBinding.btnDelay10.setTextColor(if (selectedDelay == 10) selColor else unselColor)
+        }
+
+        dBinding.btnDelay0.setOnClickListener {
+            dBinding.etTimerDelay.setText("0")
+            updateDialogDelayChips(0)
+        }
+        dBinding.btnDelay3.setOnClickListener {
+            dBinding.etTimerDelay.setText("3")
+            updateDialogDelayChips(3)
+        }
+        dBinding.btnDelay5.setOnClickListener {
+            dBinding.etTimerDelay.setText("5")
+            updateDialogDelayChips(5)
+        }
+        dBinding.btnDelay10.setOnClickListener {
+            dBinding.etTimerDelay.setText("10")
+            updateDialogDelayChips(10)
+        }
+
         dBinding.btnCancel.setOnClickListener { dialog.dismiss() }
         dBinding.btnSaveTimer.setOnClickListener {
             val name = dBinding.etTimerName.text.toString().trim()
@@ -1289,10 +1597,11 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Duration must be greater than 0", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            val delaySeconds = dBinding.etTimerDelay.text.toString().toIntOrNull() ?: 0
 
-            val newId = dbHelper.addQuickTimer(name, totalSeconds)
+            val newId = dbHelper.addQuickTimer(name, totalSeconds, delaySeconds)
             loadQuickTimers()
-            val newTimer = QuickTimer(newId, name, totalSeconds)
+            val newTimer = QuickTimer(newId, name, totalSeconds, delaySeconds)
             selectQuickTimer(newTimer)
             Toast.makeText(this, "Timer '$name' created and selected", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
